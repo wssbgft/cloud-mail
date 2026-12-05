@@ -10,11 +10,11 @@
       </div>
     </div>
     <div class="toolbar">
-      <div v-if="uiStore.dark" class="sun-icon icon-item" @click="openDark($event)">
-        <Icon icon="mingcute:sun-fill"/>
+      <div v-if="uiStore.dark" class="sun-icon icon-item" @click="openDark($event)" title="切换到苦力怕绿主题">
+        <span class="theme-emoji">🟩</span>
       </div>
-      <div v-else class="dark-icon icon-item" @click="openDark($event)">
-        <Icon icon="solar:moon-linear"/>
+      <div v-else class="dark-icon icon-item" @click="openDark($event)" title="切换到末影人紫主题">
+        <span class="theme-emoji">🟪</span>
       </div>
       <div class="notice icon-item" @click="openNotice">
         <Icon icon="streamline-plump:announcement-megaphone"/>
@@ -227,8 +227,7 @@ function openDark(e) {
 function switchDark(nextIsDark, root) {
   root.setAttribute('class', nextIsDark ? 'dark' : '')
   const metaTag = document.getElementById('theme-color-meta');
-  const isMobile =  !window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-  metaTag.setAttribute('content', nextIsDark ? (isMobile ? '#141414' : '#000000') : (isMobile ? '#FFFFFF' : '#F1F1F1'));
+  metaTag.setAttribute('content', nextIsDark ? '#0a0614' : '#05070a');
   uiStore.dark = nextIsDark
 }
 
@@ -444,6 +443,16 @@ function formatName(email) {
 
   .sun-icon {
     font-size: 24px;
+  }
+
+  .theme-emoji {
+    font-size: 20px;
+    line-height: 1;
+    filter: drop-shadow(0 0 6px rgba(var(--lime-rgb), .55));
+    transition: transform .25s cubic-bezier(.2,.8,.2,1);
+  }
+  .icon-item:hover .theme-emoji {
+    transform: scale(1.15) rotate(-4deg);
   }
 
   .avatar {
