@@ -397,6 +397,7 @@ async function submitPwd() {
       return;
     }
     sharePwd.value = p;
+    needPwd.value = false;
     info.value = data;
     selectedIds.value = (data.files || []).map(f => f.driveId);
     applyTitle(data);
