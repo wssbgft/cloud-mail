@@ -23,6 +23,15 @@ function makeCode(len = 16) {
 	return out;
 }
 
+function parsePassword(params) {
+	const raw = params && typeof params === 'object' ? (params.password ?? '') : '';
+	return String(raw).trim().slice(0, 30);
+}
+
+function pwdOk(share, pwd) {
+	return !share.password || String(pwd ?? '') === share.password;
+}
+
 const driveShareService = {
 
 	async findShareItems(c, code) {
@@ -80,6 +89,7 @@ const driveShareService = {
 	},
 
 	async create(c, params, userId) {
+		const password = parsePassword(params);
 		// 兼容 create(c, id, userId) 单数字调用
 		let rawIds = [];
 		if (typeof params === 'number' || typeof params === 'string') {
@@ -112,7 +122,7 @@ const driveShareService = {
 			throw new BizError(t('driveFileNotExist'), 404);
 		}
 
-		// 单文件保持原有去重逻辑：同一文件重复分享返回同一链接
+		// 单文件保持原有去重逻辑：同一文件重复分享返回同一链接，并同步更新密码设置
 		if (foundMap.size === 1) {
 			const only = foundMap.values().next().value;
 			if (only.isFolder !== 1) {
@@ -120,6 +130,7 @@ const driveShareService = {
 					and(eq(driveShare.driveId, only.driveId), eq(driveShare.userId, userId))
 				).get();
 				if (exist) {
+					await orm(c).update(driveShare).set({ password }).where(eq(driveShare.shareId, exist.shareId)).run();
 					return { code: exist.code, createTime: exist.createTime };
 				}
 			}
@@ -167,7 +178,8 @@ const driveShareService = {
 		const created = await orm(c).insert(driveShare).values({
 			code,
 			driveId: singleFileId,
-			userId
+			userId,
+			password
 		}).returning({ shareId: driveShare.shareId, code: driveShare.code, createTime: driveShare.createTime }).get();
 
 		const stmts = [
@@ -185,8 +197,12 @@ const driveShareService = {
 		return { code: created.code, createTime: created.createTime };
 	},
 
-	async info(c, code) {
+	async info(c, code, pwd) {
 		const { share, items } = await this.findShareItems(c, code);
+		// 有密码且未通过校验时，不返回任何文件元数据
+		if (!pwdOk(share, pwd)) {
+			return { needPassword: true };
+		}
 		const fileRows = items.filter(i => !Number(i.isFolder));
 		const folderRows = items.filter(i => Number(i.isFolder) === 1);
 		const files = fileRows.map(i => ({
@@ -220,8 +236,11 @@ const driveShareService = {
 		};
 	},
 
-	async download(c, code, inline, driveIdParam) {
+	async download(c, code, inline, driveIdParam, pwd) {
 		const { share, items } = await this.findShareItems(c, code);
+		if (!pwdOk(share, pwd)) {
+			throw new BizError(t('sharePwdError'), 403);
+		}
 		const fileRows = items.filter(i => !Number(i.isFolder));
 		let target = fileRows[0];
 		const reqId = Number(driveIdParam || 0);
@@ -257,7 +276,10 @@ const driveShareService = {
 		const parentId = params?.parentId;
 		const driveIds = Array.isArray(params?.driveIds) ? params.driveIds : null;
 
-		const { items } = await this.findShareItems(c, code);
+		const { items, share } = await this.findShareItems(c, code);
+		if (!pwdOk(share, params?.pwd)) {
+			throw new BizError(t('sharePwdError'), 403);
+		}
 		let selected = items;
 		if (driveIds && driveIds.length) {
 			const wanted = new Set(driveIds.map(Number));

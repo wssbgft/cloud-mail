@@ -7,6 +7,7 @@ export const driveShare = sqliteTable('drive_share', {
 	driveId: integer('drive_id').notNull(),
 	userId: integer('user_id').notNull(),
 	downloadCount: integer('download_count').notNull().default(0),
+	password: text('password').notNull().default(''),
 	createTime: text('create_time').default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 

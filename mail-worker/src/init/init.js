@@ -32,8 +32,21 @@ const dbInit = {
 		await this.v2_11DB(c);
 		await this.v2_12DB(c);
 		await this.v2_13DB(c);
+		await this.v2_14DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_14DB(c) {
+		try {
+			const cols = await c.env.db.prepare(`PRAGMA table_info(drive_share)`).all();
+			const names = (cols.results || []).map(r => r.name);
+			if (!names.includes('password')) {
+				await c.env.db.prepare(`ALTER TABLE drive_share ADD COLUMN password TEXT NOT NULL DEFAULT ''`).run();
+			}
+		} catch (e) {
+			console.warn(`升级云盘分享密码字段失败：${e.message}`);
+		}
 	},
 
 	async v2_13DB(c) {

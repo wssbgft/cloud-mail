@@ -10,11 +10,11 @@ app.post('/drive/share', async (c) => {
 });
 
 app.get('/drive-share/info', async (c) => {
-	const data = await driveShareService.info(c, c.req.query('code'));
+	const data = await driveShareService.info(c, c.req.query('code'), c.req.query('pwd'));
 	return c.json(result.ok(data));
 });
 
 app.get('/drive-share/download', async (c) => {
 	const inline = c.req.query('inline') === '1';
-	return await driveShareService.download(c, c.req.query('code'), inline, c.req.query('id'));
+	return await driveShareService.download(c, c.req.query('code'), inline, c.req.query('id'), c.req.query('pwd'));
 });

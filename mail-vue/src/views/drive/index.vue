@@ -10,7 +10,7 @@
           <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFile') }}
         </el-button>
-        <el-button v-if="selectedFileIds.length > 0" type="primary" plain :loading="batchSharing" @click="shareSelectedFiles">
+        <el-button v-if="selectedFileIds.length > 0" type="primary" plain @click="shareSelectedFiles">
           <Icon icon="iconoir:share-ios" width="15" height="15" style="margin-right: 4px" />
           {{ $t('share') }} ({{ selectedFileIds.length }})
         </el-button>
@@ -108,7 +108,6 @@
                 link
                 type="primary"
                 size="small"
-                :loading="sharingIds.includes(row.driveId)"
                 @click.stop="shareItem(row)"
             >
               {{ $t('share') }}
@@ -156,11 +155,32 @@
         <pre v-else-if="previewDialog.kind === 'text'" class="preview-text">{{ previewDialog.text }}</pre>
       </div>
     </el-dialog>
+
+    <el-dialog v-model="shareDialog.show" :title="$t('share')" width="420px">
+      <div class="share-dialog-body">
+        <div class="share-dialog-tip share-dialog-strong">{{ $t('sharePwdLabel') }}</div>
+        <div class="share-pwd-row">
+          <el-input
+              v-model="shareDialog.password"
+              :placeholder="$t('sharePwdOptional')"
+              clearable
+              maxlength="30"
+              @keyup.enter="confirmShare"
+          />
+          <el-button link type="primary" @click="randomPwd">{{ $t('randomPwd') }}</el-button>
+        </div>
+        <div class="share-dialog-tip">{{ $t('sharePwdTip') }}</div>
+      </div>
+      <template #footer>
+        <el-button @click="shareDialog.show = false">{{ $t('cancel') }}</el-button>
+        <el-button type="primary" :loading="shareDialog.loading" @click="confirmShare">{{ $t('createShareLink') }}</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import dayjs from 'dayjs';
@@ -210,6 +230,13 @@ const previewDialog = ref({
   name: '',
   url: '',
   text: ''
+});
+
+const shareDialog = reactive({
+  show: false,
+  loading: false,
+  password: '',
+  ids: []
 });
 
 function formatSize(bytes) {
@@ -444,7 +471,6 @@ async function removeItems(rows) {
   }
 }
 
-const sharingIds = ref([]);
 
 async function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) {
@@ -474,10 +500,35 @@ async function copyText(text) {
 }
 
 const selectedFileIds = computed(() => list.value.filter(r => selectedIds.value.includes(r.driveId)).map(r => r.driveId));
-const batchSharing = ref(false);
 
-async function doCreateAndCopyShare(payload) {
-  const data = await driveCreateShare(payload);
+function openShareDialog(ids) {
+  shareDialog.ids = Array.isArray(ids) ? [...ids] : [ids];
+  shareDialog.password = '';
+  shareDialog.show = true;
+}
+
+function randomPwd() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  shareDialog.password = Array.from(bytes, b => chars[b % chars.length]).join('');
+}
+
+async function confirmShare() {
+  if (shareDialog.loading) return;
+  shareDialog.loading = true;
+  try {
+    await doCreateAndCopyShare(shareDialog.ids, shareDialog.password.trim());
+    shareDialog.show = false;
+  } catch (e) {
+    const msg = e?.response?.data?.message || e?.message || t('shareFail');
+    ElMessage.error(msg);
+  } finally {
+    shareDialog.loading = false;
+  }
+}
+
+async function doCreateAndCopyShare(idOrIds, password) {
+  const data = await driveCreateShare(idOrIds, password);
   const code = data?.code;
   if (!code) throw new Error(t('shareFail'));
   const url = `${window.location.origin}/share/${code}`;
@@ -490,29 +541,12 @@ async function doCreateAndCopyShare(payload) {
 }
 
 async function shareSelectedFiles() {
-  if (batchSharing.value || !selectedFileIds.value.length) return;
-  batchSharing.value = true;
-  try {
-    await doCreateAndCopyShare(selectedFileIds.value);
-  } catch (e) {
-    const msg = e?.response?.data?.message || e?.message || t('shareFail');
-    ElMessage.error(msg);
-  } finally {
-    batchSharing.value = false;
-  }
+  if (!selectedFileIds.value.length) return;
+  openShareDialog(selectedFileIds.value);
 }
 
 async function shareItem(row) {
-  if (sharingIds.value.includes(row.driveId)) return;
-  sharingIds.value.push(row.driveId);
-  try {
-    await doCreateAndCopyShare(row.driveId);
-  } catch (e) {
-    const msg = e?.response?.data?.message || e?.message || t('shareFail');
-    ElMessage.error(msg);
-  } finally {
-    sharingIds.value = sharingIds.value.filter(id => id !== row.driveId);
-  }
+  openShareDialog(row.driveId);
 }
 
 async function download(row) {
@@ -726,6 +760,33 @@ onUnmounted(clearPreviewUrls);
   .drag-tip {
     text-align: center;
     color: var(--el-color-primary);
+  }
+}
+
+.share-dialog-body {
+  .share-dialog-tip {
+    font-size: 12px;
+    color: var(--dim, var(--el-text-color-secondary));
+    line-height: 1.5;
+    margin: 4px 0 10px;
+  }
+
+  .share-dialog-strong {
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--el-text-color-primary);
+    margin: 0 0 8px;
+  }
+
+  .share-pwd-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+
+    .el-button {
+      flex-shrink: 0;
+    }
   }
 }
 

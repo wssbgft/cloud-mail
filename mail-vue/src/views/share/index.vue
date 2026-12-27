@@ -24,9 +24,41 @@
         <div class="error-sub">{{ errorMsg }}</div>
       </div>
 
+      <div v-else-if="needPwd" class="state-box pwd-gate">
+        <div class="error-icon">
+          <Icon icon="mdi:lock-outline" width="46" height="46" />
+        </div>
+        <div class="error-text">{{ $t('needPwdTitle') }}</div>
+        <div class="error-sub">{{ $t('needPwdSub') }}</div>
+        <el-input
+            v-model="pwdInput"
+            :placeholder="$t('pwdInputPlaceholder')"
+            clearable
+            maxlength="30"
+            class="pwd-input"
+            @keyup.enter="submitPwd"
+        />
+        <div v-if="pwdError" class="pwd-error">{{ pwdError }}</div>
+        <el-button type="primary" size="large" class="pwd-btn" :loading="pwdLoading" @click="submitPwd">
+          {{ $t('confirm') }}
+        </el-button>
+      </div>
+
       <template v-else-if="info">
+        <!-- 文件夹分享视图 -->
+        <template v-if="info.isFolderShare">
+          <div class="file-hero">
+            <div class="file-icon-wrap folder-hero">
+              <Icon icon="ep:folder-opened" width="56" height="56" />
+            </div>
+          </div>
+          <h1 class="file-title">
+            {{ info.isMultiple ? `${multiTitle}（${files.length}）` : info.name }}
+          </h1>
+        </template>
+
         <!-- 单文件视图 -->
-        <template v-if="!isMultiple">
+        <template v-else-if="!isMultiple">
           <div class="file-hero">
             <img
                 v-if="isImage && !imgError"
@@ -43,7 +75,7 @@
         </template>
 
         <!-- 多文件视图 -->
-        <template v-else>
+        <template v-else-if="isMultiple">
           <h1 class="file-title">{{ multiTitle }}（{{ files.length }}）</h1>
           <div class="multi-panel">
             <div class="multi-toolbar">
@@ -257,6 +289,12 @@ const loginError = ref('');
 const loginForm = reactive({ email: '', password: '' });
 const suffix = ref('');
 
+const sharePwd = ref('');
+const needPwd = ref(false);
+const pwdInput = ref('');
+const pwdLoading = ref(false);
+const pwdError = ref('');
+
 const folderList = ref([]);
 const targetFolderId = ref(0);
 
@@ -274,7 +312,7 @@ function dirOf(f) {
 const isImage = computed(() => !isMultiple.value && (info.value?.mimeType || '').startsWith('image/'));
 const previewUrl = computed(() => {
   const fid = files.value[0]?.driveId;
-  return driveShareDownloadUrl(code, true, isMultiple.value ? undefined : fid);
+  return driveShareDownloadUrl(code, true, isMultiple.value ? undefined : fid, sharePwd.value);
 });
 
 const domainList = computed(() => settingStore.domainList || []);
@@ -317,20 +355,55 @@ function formatTime(time) {
   return d.isValid() ? d.format('YYYY-MM-DD HH:mm') : time;
 }
 
+function applyTitle(data) {
+  document.title = data.isFolderShare && data.name
+      ? `${data.name} - ${siteTitle.value}`
+      : (data.isMultiple ? `${data.fileCount} files - ${siteTitle.value}` : `${data.name} - ${siteTitle.value}`);
+}
+
 async function loadInfo() {
   loading.value = true;
   errorMsg.value = '';
   try {
-    const data = await driveShareInfo(code);
+    const data = await driveShareInfo(code, sharePwd.value);
+    if (data?.needPassword) {
+      needPwd.value = true;
+      return;
+    }
+    needPwd.value = false;
     info.value = data;
     selectedIds.value = (data.files || []).map(f => f.driveId);
-    document.title = data.isFolderShare && data.name
-        ? `${data.name} - ${siteTitle.value}`
-        : (data.isMultiple ? `${data.fileCount} files - ${siteTitle.value}` : `${data.name} - ${siteTitle.value}`);
+    applyTitle(data);
   } catch (e) {
     errorMsg.value = e?.message || '';
   } finally {
     loading.value = false;
+  }
+}
+
+async function submitPwd() {
+  if (pwdLoading.value) return;
+  const p = pwdInput.value.trim();
+  if (!p) {
+    pwdError.value = t('pwdInputPlaceholder');
+    return;
+  }
+  pwdLoading.value = true;
+  pwdError.value = '';
+  try {
+    const data = await driveShareInfo(code, p);
+    if (data?.needPassword) {
+      pwdError.value = t('pwdError');
+      return;
+    }
+    sharePwd.value = p;
+    info.value = data;
+    selectedIds.value = (data.files || []).map(f => f.driveId);
+    applyTitle(data);
+  } catch (e) {
+    pwdError.value = e?.message || t('pwdError');
+  } finally {
+    pwdLoading.value = false;
   }
 }
 
@@ -355,7 +428,7 @@ function bumpDownloadCount() {
 function downloadOne(file) {
   const target = file || files.value[0];
   if (!target) return;
-  triggerDownloadUrl(driveShareDownloadUrl(code, false, target.driveId), target.name);
+  triggerDownloadUrl(driveShareDownloadUrl(code, false, target.driveId, sharePwd.value), target.name);
   bumpDownloadCount();
 }
 
@@ -465,7 +538,8 @@ async function doSave() {
     const res = await driveSaveShare(
         code,
         targetFolderId.value || 0,
-        isMultiple.value ? selectedIds.value : undefined
+        isMultiple.value ? selectedIds.value : undefined,
+        sharePwd.value
     );
     saveResult.value = res;
     const count = res?.saved?.length || 0;
@@ -762,6 +836,27 @@ onMounted(async () => {
     font-size: 12px;
     color: var(--dim);
     word-break: break-all;
+  }
+}
+
+.pwd-gate {
+  .pwd-input {
+    margin: 18px auto 0;
+    max-width: 280px;
+  }
+
+  .pwd-error {
+    font-size: 12px;
+    color: var(--el-color-danger);
+    margin-top: 8px;
+  }
+
+  .pwd-btn {
+    margin-top: 14px;
+    width: 280px;
+    max-width: 100%;
+    font-weight: bold;
+    border-radius: 10px;
   }
 }
 

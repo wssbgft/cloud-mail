@@ -64,14 +64,15 @@ export function saveBlobAsFile(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function driveCreateShare(idOrIds) {
+export function driveCreateShare(idOrIds, password = '') {
     const body = Array.isArray(idOrIds) ? { ids: idOrIds } : { id: idOrIds };
+    body.password = String(password || '').trim().slice(0, 30);
     return http.post('/drive/share', body, { noMsg: true });
 }
 
-export async function driveShareInfo(code) {
+export async function driveShareInfo(code, pwd = '') {
     const baseURL = import.meta.env.VITE_BASE_URL || '';
-    const resp = await fetch(`${baseURL}/drive-share/info?code=${encodeURIComponent(code)}`, {
+    const resp = await fetch(`${baseURL}/drive-share/info?code=${encodeURIComponent(code)}${pwd ? `&pwd=${encodeURIComponent(pwd)}` : ''}`, {
         method: 'GET',
         headers: { 'accept-language': useSettingStore().lang || 'zh' }
     });
@@ -82,15 +83,17 @@ export async function driveShareInfo(code) {
     return data.data;
 }
 
-export function driveShareDownloadUrl(code, inline = false, driveId) {
+export function driveShareDownloadUrl(code, inline = false, driveId, pwd = '') {
     const baseURL = import.meta.env.VITE_BASE_URL || '';
     const extraId = driveId !== undefined && driveId !== null ? `&id=${encodeURIComponent(driveId)}` : '';
-    return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}${extraId}`;
+    const extraPwd = pwd ? `&pwd=${encodeURIComponent(pwd)}` : '';
+    return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}${extraId}${extraPwd}`;
 }
 
-export function driveSaveShare(code, parentId = 0, driveIds) {
+export function driveSaveShare(code, parentId = 0, driveIds, pwd = '') {
     const body = { code, parentId };
     if (Array.isArray(driveIds) && driveIds.length) body.driveIds = driveIds;
+    if (pwd) body.pwd = pwd;
     return http.post('/drive/save-share', body, { noMsg: true });
 }
 
