@@ -1,5 +1,6 @@
 import app from '../hono/hono';
 import driveService from '../service/drive-service';
+import driveShareService from '../service/drive-share-service';
 import userContext from '../security/user-context';
 import result from '../model/result';
 
@@ -35,5 +36,11 @@ app.get('/drive/download', async (c) => {
 app.delete('/drive/delete', async (c) => {
 	const ids = c.req.query('ids');
 	const data = await driveService.remove(c, ids, userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
+app.post('/drive/save-share', async (c) => {
+	const body = await c.req.json();
+	const data = await driveShareService.saveToDrive(c, body.code, body.parentId, userContext.getUserId(c));
 	return c.json(result.ok(data));
 });

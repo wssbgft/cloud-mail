@@ -6,8 +6,8 @@ import BizError from '../error/biz-error';
 import { t } from '../i18n/i18n';
 import { v4 as uuidv4 } from 'uuid';
 
-const KV_MAX_FILE_SIZE = 20 * 1024 * 1024;
-const OBJ_MAX_FILE_SIZE = 90 * 1024 * 1024;
+export const KV_MAX_FILE_SIZE = 20 * 1024 * 1024;
+export const OBJ_MAX_FILE_SIZE = 90 * 1024 * 1024;
 const MAX_BATCH_DELETE = 300;
 
 function contentDisposition(dispositionType, filename) {

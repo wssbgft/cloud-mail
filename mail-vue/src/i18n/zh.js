@@ -362,6 +362,21 @@ const zh = {
     downloadCountLabel: '下载次数',
     shareLoading: '正在获取分享信息...',
     copyLink: '复制链接',
-    linkCopied: '链接已复制'
+    linkCopied: '链接已复制',
+    saveToDrive: '转存到我的云盘',
+    saveToDriveTitle: '转存到我的云盘',
+    saveToDriveSub: '文件将保存到你云盘的根目录，原分享文件不受影响',
+    shareLoginSub: '登录你的本站邮箱账号，即可把这个文件转存到自己的云盘',
+    loginAndSave: '登录并转存到我的云盘',
+    emailPlaceholder: '邮箱地址',
+    passwordPlaceholder: '密码',
+    loggedInAs: '当前登录邮箱',
+    switchAccount: '切换账号',
+    saveSuccessTitle: '已转存到你的云盘！',
+    openMyDrive: '打开我的云盘',
+    saveAgain: '再转存一份',
+    needEmailAndPwd: '请输入邮箱和密码',
+    invalidEmailTip: '请输入正确的邮箱地址',
+    shareLoginFail: '登录失败，请检查邮箱和密码'
 }
 export default zh

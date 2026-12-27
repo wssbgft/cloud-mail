@@ -66,20 +66,103 @@
         <div class="sub-actions">
           <el-button link type="primary" @click="copyShareLink">{{ $t('copyLink') }}</el-button>
         </div>
+
+        <div class="drive-save-box">
+          <!-- 刚转存成功 -->
+          <template v-if="savedInfo">
+            <div class="save-success-head">
+              <Icon icon="mdi:check-circle" width="24" height="24" />
+              <span>{{ $t('saveSuccessTitle') }}</span>
+            </div>
+            <div class="saved-name">{{ savedInfo.name }}</div>
+            <div class="save-btn-row">
+              <el-button type="primary" size="large" @click="goDrive">
+                <Icon icon="mc:folder" width="18" height="18" style="margin-right: 6px" />
+                {{ $t('openMyDrive') }}
+              </el-button>
+              <el-button size="large" :loading="saving" @click="doSave">{{ $t('saveAgain') }}</el-button>
+            </div>
+          </template>
+
+          <!-- 已登录 -->
+          <template v-else-if="currentUser">
+            <div class="login-user-row">
+              <div class="login-user-info">
+                <Icon icon="mdi:account-circle" width="18" height="18" style="flex-shrink: 0" />
+                <span class="dim-label">{{ $t('loggedInAs') }}:</span>
+                <span class="user-email">{{ currentUser.email }}</span>
+              </div>
+              <el-button link type="primary" size="small" @click="switchAccount">{{ $t('switchAccount') }}</el-button>
+            </div>
+            <div class="save-sub">{{ $t('saveToDriveSub') }}</div>
+            <el-button type="primary" size="large" class="save-drive-btn" :loading="saving" @click="doSave">
+              <Icon icon="mdi:folder-download-outline" width="20" height="20" style="margin-right: 8px" />
+              {{ $t('saveToDrive') }}
+            </el-button>
+          </template>
+
+          <!-- 未登录：内嵌邮箱登录 -->
+          <template v-else>
+            <div class="save-box-title">
+              <Icon icon="mdi:cloud-upload-outline" width="19" height="19" style="margin-right: 6px" />
+              {{ $t('saveToDriveTitle') }}
+            </div>
+            <div class="save-sub">{{ $t('shareLoginSub') }}</div>
+
+            <div class="share-login-form">
+              <el-input
+                  v-model="loginForm.email"
+                  :placeholder="$t('emailPlaceholder')"
+                  :class="isAppendDomain ? 'suffix-input' : ''"
+                  autocomplete="off"
+                  clearable
+                  @keyup.enter="doLoginAndSave"
+              >
+                <template #append v-if="isAppendDomain">
+                  <el-select v-model="suffix" style="width: 132px">
+                    <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
+                  </el-select>
+                </template>
+              </el-input>
+
+              <el-input
+                  v-model="loginForm.password"
+                  type="password"
+                  show-password
+                  :placeholder="$t('passwordPlaceholder')"
+                  autocomplete="off"
+                  @keyup.enter="doLoginAndSave"
+              />
+
+              <div v-if="loginError" class="login-error">{{ loginError }}</div>
+
+              <el-button type="primary" size="large" class="save-drive-btn" :loading="saving" @click="doLoginAndSave">
+                <Icon icon="mdi:login" width="20" height="20" style="margin-right: 8px" />
+                {{ $t('loginAndSave') }}
+              </el-button>
+
+              <div class="login-foot-link">
+                <a href="/login">{{ $t('noAccount') }} {{ $t('loginSwitch') }}</a>
+              </div>
+            </div>
+          </template>
+        </div>
       </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import { ElMessage } from 'element-plus';
 import dayjs from 'dayjs';
 import { useSettingStore } from '@/store/setting.js';
-import { driveShareInfo, driveShareDownloadUrl } from '@/request/drive.js';
+import { driveShareInfo, driveShareDownloadUrl, driveSaveShare, sharePageLogin } from '@/request/drive.js';
+import { loginUserInfo } from '@/request/my.js';
+import { isEmail } from '@/utils/verify-utils.js';
 
 const route = useRoute();
 const { t } = useI18n();
@@ -90,6 +173,16 @@ const info = ref(null);
 const loading = ref(true);
 const errorMsg = ref('');
 const imgError = ref(false);
+
+const currentUser = ref(null);
+const savedInfo = ref(null);
+const saving = ref(false);
+const loginError = ref('');
+const loginForm = reactive({ email: '', password: '' });
+const suffix = ref('');
+
+const domainList = computed(() => settingStore.domainList || []);
+const isAppendDomain = computed(() => Number(settingStore.settings?.loginDomain) === 0 && domainList.value.length > 0);
 
 const siteTitle = computed(() => settingStore.settings?.title || 'Cloud Mail');
 const isImage = computed(() => (info.value?.mimeType || '').startsWith('image/'));
@@ -151,7 +244,94 @@ function goHome() {
   window.location.href = '/';
 }
 
-onMounted(loadInfo);
+function goDrive() {
+  window.location.href = '/drive';
+}
+
+async function checkLogin() {
+  const token = localStorage.getItem('token');
+  if (!token) return;
+  try {
+    currentUser.value = await loginUserInfo({ noMsg: true });
+  } catch (e) {
+    currentUser.value = null;
+    localStorage.removeItem('token');
+  }
+}
+
+function fullLoginEmail() {
+  const raw = (loginForm.email || '').trim();
+  return isAppendDomain.value ? raw + suffix.value : raw;
+}
+
+async function doLoginAndSave() {
+  loginError.value = '';
+  const email = fullLoginEmail();
+  if (!email || !loginForm.password) {
+    loginError.value = t('needEmailAndPwd');
+    return;
+  }
+  if (!isEmail(email)) {
+    loginError.value = t('invalidEmailTip');
+    return;
+  }
+
+  saving.value = true;
+  try {
+    const data = await sharePageLogin(email, loginForm.password);
+    if (!data?.token) {
+      loginError.value = t('shareLoginFail');
+      return;
+    }
+    localStorage.setItem('token', data.token);
+    try {
+      currentUser.value = await loginUserInfo({ noMsg: true });
+    } catch (e) {
+      currentUser.value = { email };
+    }
+    await doSave();
+  } catch (e) {
+    loginError.value = e?.message || t('shareLoginFail');
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function doSave() {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    const saved = await driveSaveShare(code, 0);
+    savedInfo.value = saved;
+    ElMessage({ message: t('saveSuccessTitle'), type: 'success', plain: true });
+  } catch (e) {
+    if (e?.code === 401) {
+      localStorage.removeItem('token');
+      currentUser.value = null;
+      savedInfo.value = null;
+      loginError.value = t('shareLoginFail');
+      ElMessage({ message: loginError.value, type: 'warning', plain: true });
+    } else {
+      ElMessage({ message: e?.message || t('serverBusyErrorMsg'), type: 'error', plain: true });
+    }
+  } finally {
+    saving.value = false;
+  }
+}
+
+function switchAccount() {
+  localStorage.removeItem('token');
+  currentUser.value = null;
+  savedInfo.value = null;
+  loginForm.password = '';
+  loginError.value = '';
+}
+
+onMounted(async () => {
+  suffix.value = domainList.value[0] || '';
+  loadInfo();
+  checkLogin();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -332,6 +512,129 @@ onMounted(loadInfo);
     color: var(--dim);
     word-break: break-all;
   }
+}
+
+.drive-save-box {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px dashed var(--line);
+
+  .save-box-title {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: bold;
+    color: var(--alice);
+    margin-bottom: 8px;
+  }
+
+  .save-sub {
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  .login-user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--base-fill);
+    border: 1px solid var(--light-border);
+
+    .login-user-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      color: var(--el-color-primary);
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .dim-label {
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .user-email {
+      font-weight: bold;
+      color: var(--alice);
+      word-break: break-all;
+    }
+  }
+
+  .share-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .login-error {
+    font-size: 12px;
+    color: var(--el-color-danger);
+    line-height: 1.4;
+    margin-top: -4px;
+  }
+
+  .login-foot-link {
+    text-align: center;
+    font-size: 12px;
+
+    a {
+      color: var(--el-color-primary);
+      text-decoration: none;
+      opacity: .85;
+    }
+
+    a:hover {
+      opacity: 1;
+    }
+  }
+
+  .save-drive-btn {
+    width: 100%;
+    font-weight: bold;
+    border-radius: 10px;
+  }
+
+  .save-success-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--lime);
+  }
+
+  .saved-name {
+    text-align: center;
+    font-size: 13px;
+    color: var(--el-text-color-primary);
+    margin: 10px 0 16px;
+    word-break: break-all;
+  }
+
+  .save-btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+}
+
+:deep(.suffix-input .el-input-group__append) {
+  padding: 0;
+  background: transparent;
 }
 
 @media (max-width: 560px) {

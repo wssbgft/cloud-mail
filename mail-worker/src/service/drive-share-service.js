@@ -5,6 +5,8 @@ import { and, eq } from 'drizzle-orm';
 import r2Service from './r2-service';
 import BizError from '../error/biz-error';
 import { t } from '../i18n/i18n';
+import driveService, { KV_MAX_FILE_SIZE, OBJ_MAX_FILE_SIZE } from './drive-service';
+import { v4 as uuidv4 } from 'uuid';
 
 function contentDisposition(dispositionType, filename) {
 	const safeAscii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
@@ -100,6 +102,54 @@ const driveShareService = {
 		};
 
 		return new Response(obj.body, { status: 200, headers });
+	},
+
+	async saveToDrive(c, code, parentId, userId) {
+		const { row } = await this.findFileByCode(c, code);
+		const cleanParentId = await driveService.checkParent(c, userId, parentId);
+
+		const storageType = await r2Service.storageType(c);
+		const maxSize = storageType === 'KV' ? KV_MAX_FILE_SIZE : OBJ_MAX_FILE_SIZE;
+		if ((row.size || 0) > maxSize) {
+			throw new BizError(t('driveFileTooLarge', { size: Math.round(maxSize / 1024 / 1024) }));
+		}
+
+		const obj = await r2Service.getObj(c, row.storageKey);
+		if (!obj || obj.body === null || obj.body === undefined) {
+			throw new BizError(t('driveFileMissing'), 404);
+		}
+		const buff = await new Response(obj.body).arrayBuffer();
+		if (buff.byteLength > maxSize) {
+			throw new BizError(t('driveFileTooLarge', { size: Math.round(maxSize / 1024 / 1024) }));
+		}
+
+		const rawName = row.name || 'file';
+		let safeName;
+		try {
+			safeName = driveService.validateName(rawName);
+		} catch (e) {
+			safeName = 'file';
+		}
+		const finalName = await driveService.uniqueFileName(c, userId, cleanParentId, safeName);
+		const mimeType = row.mimeType || 'application/octet-stream';
+		const storageKey = `drive/${userId}/${uuidv4()}`;
+
+		await r2Service.putObj(c, storageKey, buff, {
+			contentType: mimeType,
+			contentDisposition: contentDisposition('inline', finalName)
+		});
+
+		const saved = await orm(c).insert(drive).values({
+			userId,
+			name: finalName,
+			parentId: cleanParentId,
+			isFolder: 0,
+			size: buff.byteLength,
+			mimeType,
+			storageKey
+		}).returning({ driveId: drive.driveId, name: drive.name, size: drive.size, parentId: drive.parentId }).get();
+
+		return saved;
 	}
 };
 

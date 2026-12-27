@@ -362,7 +362,22 @@ const en = {
     downloadCountLabel: 'Downloads',
     shareLoading: 'Loading share info...',
     copyLink: 'Copy Link',
-    linkCopied: 'Link copied'
+    linkCopied: 'Link copied',
+    saveToDrive: 'Save to My Drive',
+    saveToDriveTitle: 'Save to My Drive',
+    saveToDriveSub: 'The file will be saved to the root of your Drive. The shared file stays unchanged.',
+    shareLoginSub: 'Sign in to your mailbox account to save this file to your own Drive.',
+    loginAndSave: 'Sign in & Save to My Drive',
+    emailPlaceholder: 'Email address',
+    passwordPlaceholder: 'Password',
+    loggedInAs: 'Signed in as',
+    switchAccount: 'Switch account',
+    saveSuccessTitle: 'Saved to your Drive!',
+    openMyDrive: 'Open My Drive',
+    saveAgain: 'Save another copy',
+    needEmailAndPwd: 'Please enter your email and password',
+    invalidEmailTip: 'Please enter a valid email address',
+    shareLoginFail: 'Sign-in failed. Please check your email and password.'
 }
 
 export default en

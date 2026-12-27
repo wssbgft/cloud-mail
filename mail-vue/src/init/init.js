@@ -25,9 +25,13 @@ export async function init() {
 
     let setting = null;
 
+    const isSharePage = window.location.pathname.startsWith('/share/');
     if (token) {
-        const userPromise = loginUserInfo().catch(e => {
+        const userPromise = loginUserInfo(isSharePage ? {noMsg: true} : undefined).catch(e => {
             console.error(e);
+            if (isSharePage) {
+                localStorage.removeItem('token');
+            }
             return null;
         });
 

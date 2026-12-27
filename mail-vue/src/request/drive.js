@@ -85,3 +85,11 @@ export function driveShareDownloadUrl(code, inline = false) {
     const baseURL = import.meta.env.VITE_BASE_URL || '';
     return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}`;
 }
+
+export function driveSaveShare(code, parentId = 0) {
+    return http.post('/drive/save-share', { code, parentId }, { noMsg: true });
+}
+
+export function sharePageLogin(email, password) {
+    return http.post('/login', { email, password }, { noMsg: true });
+}
