@@ -199,7 +199,9 @@ const driveShareService = {
 		}));
 		const first = files[0];
 		const totalSize = files.reduce((sum, f) => sum + (f.size || 0), 0);
-		const topName = first ? first.name : (folderRows[0] ? String(folderRows[0].path || folderRows[0].name).split('/')[0] : '');
+		const topName = folderRows.length > 0
+			? String(folderRows[0].path || folderRows[0].name).split('/')[0]
+			: (first ? first.name : '');
 
 		return {
 			code: share.code,
