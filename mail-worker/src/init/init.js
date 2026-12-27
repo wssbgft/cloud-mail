@@ -28,8 +28,60 @@ const dbInit = {
 		await this.v2_7DB(c);
 		await this.v2_8DB(c);
 		await this.v2_9DB(c);
+		await this.v2_10DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_10DB(c) {
+		try {
+			await c.env.db.prepare(`
+				CREATE TABLE IF NOT EXISTS drive (
+					drive_id INTEGER PRIMARY KEY AUTOINCREMENT,
+					user_id INTEGER NOT NULL,
+					name TEXT NOT NULL,
+					parent_id INTEGER NOT NULL DEFAULT 0,
+					is_folder INTEGER NOT NULL DEFAULT 0,
+					size INTEGER NOT NULL DEFAULT 0,
+					mime_type TEXT,
+					storage_key TEXT,
+					create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+				)
+			`).run();
+
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_drive_user_parent ON drive (user_id, parent_id)`).run();
+		} catch (e) {
+			console.warn(`创建云盘表失败：${e.message}`);
+		}
+
+		const permSqlList = [
+			`INSERT INTO perm (name, perm_key, pid, type, sort)
+			 SELECT '云盘', NULL, 0, 1, 5.2
+			 WHERE NOT EXISTS (SELECT 1 FROM perm WHERE name = '云盘' AND pid = 0)`,
+			`INSERT INTO perm (name, perm_key, pid, type, sort)
+			 SELECT '云盘查看', 'drive:query', (SELECT perm_id FROM perm WHERE name = '云盘' AND pid = 0 LIMIT 1), 2, 0
+			 WHERE NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = 'drive:query')`,
+			`INSERT INTO perm (name, perm_key, pid, type, sort)
+			 SELECT '云盘上传', 'drive:upload', (SELECT perm_id FROM perm WHERE name = '云盘' AND pid = 0 LIMIT 1), 2, 1
+			 WHERE NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = 'drive:upload')`,
+			`INSERT INTO perm (name, perm_key, pid, type, sort)
+			 SELECT '云盘删除', 'drive:delete', (SELECT perm_id FROM perm WHERE name = '云盘' AND pid = 0 LIMIT 1), 2, 2
+			 WHERE NOT EXISTS (SELECT 1 FROM perm WHERE perm_key = 'drive:delete')`,
+			`INSERT INTO role_perm (role_id, perm_id)
+			 SELECT r.role_id, p.perm_id
+			 FROM role r, perm p
+			 WHERE r.is_default = 1
+			   AND p.perm_key IN ('drive:query', 'drive:upload', 'drive:delete')
+			   AND NOT EXISTS (SELECT 1 FROM role_perm rp WHERE rp.role_id = r.role_id AND rp.perm_id = p.perm_id)`
+		];
+
+		for (const sql of permSqlList) {
+			try {
+				await c.env.db.prepare(sql).run();
+			} catch (e) {
+				console.warn(`云盘权限初始化跳过：${e.message}`);
+			}
+		}
 	},
 
 	async v2_9DB(c) {

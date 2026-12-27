@@ -98,8 +98,21 @@ const zh = {
 		"系统设置": "系统设置",
 		"设置查看": "设置查看",
 		"设置修改": "设置修改",
-		'发件重置': '发件重置'
-	}
+		'发件重置': '发件重置',
+		'云盘': '云盘',
+		'云盘查看': '云盘查看',
+		'云盘上传': '云盘上传',
+		'云盘删除': '云盘删除'
+	},
+	driveNameEmpty: '名称不能为空',
+	driveNameInvalid: '名称不合法，不能包含斜杠且不超过200字',
+	driveDuplicateName: '同级目录下已存在同名项目',
+	driveFolderNotExist: '目标文件夹不存在',
+	driveFileNotExist: '文件不存在或无权限访问',
+	driveFileRequired: '请选择文件或项目',
+	driveFileTooLarge: '文件过大，当前存储模式下单文件不能超过 {{size}}MB',
+	driveFileMissing: '文件存储内容已不存在',
+	driveDeleteTooMany: '单次最多删除 {{count}} 个项目（含文件夹内文件），请分批删除'
 }
 
 export default zh

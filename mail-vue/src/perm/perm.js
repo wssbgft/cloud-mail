@@ -118,5 +118,15 @@ const routers = {
             name: 'analysis',
             menu: true
         }
+    }],
+    'drive:query': [{
+        path: '/drive',
+        name: 'drive',
+        component: () => import('@/views/drive/index.vue'),
+        meta: {
+            title: 'drive',
+            name: 'drive',
+            menu: true
+        }
     }]
 }

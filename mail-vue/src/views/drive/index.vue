@@ -1,0 +1,688 @@
+<template>
+  <div class="drive-page">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <el-button v-perm="'drive:upload'" type="primary" @click="openMkdir">
+          <Icon icon="fluent:folder-add-20-regular" width="16" height="16" style="margin-right: 5px" />
+          {{ $t('newFolder') }}
+        </el-button>
+        <el-button v-perm="'drive:upload'" type="success" :disabled="uploadQueue.length > 0" @click="triggerUpload">
+          <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
+          {{ $t('uploadFile') }}
+        </el-button>
+        <el-button v-if="selectedIds.length > 0" v-perm="'drive:delete'" type="danger" plain @click="deleteSelected">
+          {{ $t('delete') }} ({{ selectedIds.length }})
+        </el-button>
+      </div>
+      <div class="toolbar-right">
+        <el-input
+            v-model="keyword"
+            class="search-input"
+            clearable
+            :placeholder="$t('searchDrivePlaceholder')"
+            @keyup.enter="onSearch"
+            @clear="onSearch"
+        >
+          <template #append>
+            <el-button @click="onSearch">
+              <Icon icon="iconoir:search" width="16" height="16" />
+            </el-button>
+          </template>
+        </el-input>
+        <el-tooltip :content="storageTip" placement="bottom">
+          <el-tag class="storage-tag" type="info" effect="plain">{{ storageLabel }}</el-tag>
+        </el-tooltip>
+        <span class="used-size">{{ $t('usedSpace') }}: {{ formatSize(usedSize) }}</span>
+        <el-button circle text @click="loadList">
+          <Icon icon="ion:reload" width="18" height="18" />
+        </el-button>
+      </div>
+    </div>
+
+    <div class="path-bar">
+      <el-breadcrumb separator="/">
+        <el-breadcrumb-item>
+          <a class="crumb-link" @click="goRoot">{{ $t('rootFolder') }}</a>
+        </el-breadcrumb-item>
+        <template v-if="!isSearching">
+          <el-breadcrumb-item v-for="item in breadcrumb" :key="item.driveId">
+            <a class="crumb-link" @click="goFolder(item.driveId)">{{ item.name }}</a>
+          </el-breadcrumb-item>
+        </template>
+      </el-breadcrumb>
+      <span v-if="isSearching" class="search-tip">"{{ keyword }}"</span>
+    </div>
+
+    <div class="content-area"
+         @dragover.prevent="onDragOver"
+         @dragleave.prevent="onDragLeave"
+         @drop.prevent="onDrop">
+      <div v-if="uploadQueue.length" class="upload-box">
+        <div v-for="item in uploadQueue" :key="item.uid" class="upload-item">
+          <span class="upload-name">{{ item.name }}</span>
+          <el-progress class="upload-progress" :percentage="item.percent" :status="item.status" :stroke-width="8" />
+        </div>
+      </div>
+
+      <el-table
+          v-loading="loading"
+          :data="list"
+          :fit="true"
+          class="drive-table"
+          @selection-change="onSelectionChange"
+      >
+        <el-table-column type="selection" width="44" />
+        <el-table-column :label="$t('fileName')" min-width="260">
+          <template #default="{ row }">
+            <div class="name-cell" @click="onRowClick(row)">
+              <Icon :icon="iconOf(row)" width="22" height="22" class="file-icon" :class="row.isFolder ? 'folder-color' : ''" />
+              <span class="file-name" :class="{ 'folder-name': row.isFolder }">{{ row.name }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('fileSize')" width="120">
+          <template #default="{ row }">
+            {{ row.isFolder ? '-' : formatSize(row.size) }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('uploadTime')" width="180" class-name="hide-small-col">
+          <template #default="{ row }">
+            {{ formatTime(row.createTime) }}
+          </template>
+        </el-table-column>
+        <el-table-column :label="$t('actions')" :width="isMobile ? 150 : 230" fixed="right">
+          <template #default="{ row }">
+            <template v-if="!row.isFolder">
+              <el-button v-if="canPreview(row)" link type="primary" size="small" @click.stop="preview(row)">
+                {{ $t('preview') }}
+              </el-button>
+              <el-button link type="primary" size="small" @click.stop="download(row)">
+                {{ $t('download') }}
+              </el-button>
+            </template>
+            <el-button v-perm="'drive:upload'" link type="primary" size="small" @click.stop="openRename(row)">
+              {{ $t('rename') }}
+            </el-button>
+            <el-button v-perm="'drive:delete'" link type="danger" size="small" @click.stop="removeItems([row])">
+              {{ $t('delete') }}
+            </el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty :description="$t('driveEmpty')" :image-size="110" />
+        </template>
+      </el-table>
+
+      <div v-if="dragging && hasUploadPerm" class="drag-mask">
+        <div class="drag-tip">
+          <Icon icon="mdi:cloud-upload-outline" width="52" height="52" />
+          <div style="margin-top: 10px; font-size: 15px">{{ $t('dragTip') }}</div>
+        </div>
+      </div>
+    </div>
+
+    <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFileChange" />
+
+    <el-dialog v-model="nameDialog.show" :title="nameDialog.title" width="380px">
+      <el-input
+          v-model="nameDialog.name"
+          :placeholder="$t('fileNamePlaceholder')"
+          maxlength="200"
+          @keyup.enter="submitNameDialog"
+      />
+      <template #footer>
+        <el-button @click="nameDialog.show = false">{{ $t('cancel') || '取消' }}</el-button>
+        <el-button type="primary" :loading="nameDialog.loading" @click="submitNameDialog">{{ $t('save') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="previewDialog.show" :title="previewDialog.name" width="780px" destroy-on-close @close="closePreview">
+      <div v-loading="previewDialog.loading" class="preview-body">
+        <img v-if="previewDialog.kind === 'image' && previewDialog.url" :src="previewDialog.url" class="preview-img" />
+        <iframe v-else-if="previewDialog.kind === 'pdf' && previewDialog.url" :src="previewDialog.url" class="preview-frame" />
+        <pre v-else-if="previewDialog.kind === 'text'" class="preview-text">{{ previewDialog.text }}</pre>
+      </div>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { Icon } from '@iconify/vue';
+import dayjs from 'dayjs';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { driveList, driveMkdir, driveRename, driveUpload, driveDelete, driveFetchBlob, saveBlobAsFile } from '@/request/drive.js';
+import { hasPerm } from '@/perm/perm.js';
+
+const { t } = useI18n();
+
+const list = ref([]);
+const loading = ref(false);
+const parentId = ref(0);
+const breadcrumb = ref([]);
+const keyword = ref('');
+const usedSize = ref(0);
+const storageType = ref('KV');
+const selectedIds = ref([]);
+const fileInputRef = ref(null);
+const uploadQueue = ref([]);
+const dragging = ref(false);
+const previewUrls = ref([]);
+
+const isMobile = window.innerWidth < 767;
+const isSearching = computed(() => keyword.value.trim() !== '');
+const hasUploadPerm = computed(() => hasPerm('drive:upload'));
+
+const storageLabel = computed(() => storageType.value || 'KV');
+const storageTip = computed(() => {
+  if (storageType.value === 'R2') return t('storageR2Tip');
+  if (storageType.value === 'S3') return t('storageS3Tip');
+  return t('storageKvTip');
+});
+
+const nameDialog = ref({
+  show: false,
+  mode: 'mkdir',
+  id: null,
+  title: '',
+  name: '',
+  loading: false
+});
+
+const previewDialog = ref({
+  show: false,
+  loading: false,
+  kind: '',
+  name: '',
+  url: '',
+  text: ''
+});
+
+function formatSize(bytes) {
+  const size = Number(bytes || 0);
+  if (size < 1024) return size + ' B';
+  if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB';
+  if (size < 1024 * 1024 * 1024) return (size / 1024 / 1024).toFixed(1) + ' MB';
+  return (size / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+}
+
+function formatTime(time) {
+  if (!time) return '-';
+  const d = dayjs(time.includes('Z') ? time : time + 'Z');
+  return d.isValid() ? d.format('YYYY-MM-DD HH:mm') : time;
+}
+
+function iconOf(row) {
+  if (row.isFolder) return 'fluent:folder-24-filled';
+  const type = row.mimeType || '';
+  const name = (row.name || '').toLowerCase();
+  if (type.startsWith('image/')) return 'mdi:file-image-outline';
+  if (type.startsWith('video/')) return 'mdi:file-video-outline';
+  if (type.startsWith('audio/')) return 'mdi:file-music-outline';
+  if (type.includes('pdf') || name.endsWith('.pdf')) return 'mdi:file-pdf-box';
+  if (/\.(zip|rar|7z|tar|gz|bz2)$/.test(name)) return 'mdi:folder-zip-outline';
+  if (/\.(doc|docx)$/.test(name)) return 'mdi:file-word-outline';
+  if (/\.(xls|xlsx|csv)$/.test(name)) return 'mdi:file-excel-outline';
+  if (/\.(ppt|pptx)$/.test(name)) return 'mdi:file-powerpoint-outline';
+  if (/\.(js|ts|py|html|css|json|java|c|cpp|go|rs|md|vue)$/.test(name)) return 'mdi:file-code-outline';
+  if (type.startsWith('text/')) return 'mdi:file-document-outline';
+  return 'mdi:file-outline';
+}
+
+function canPreview(row) {
+  const type = row.mimeType || '';
+  const name = (row.name || '').toLowerCase();
+  return type.startsWith('image/') || type.includes('pdf') || name.endsWith('.pdf') || type.startsWith('text/');
+}
+
+async function loadList() {
+  loading.value = true;
+  try {
+    const data = await driveList({
+      parentId: isSearching.value ? 0 : parentId.value,
+      keyword: keyword.value.trim()
+    });
+    list.value = data.list || [];
+    breadcrumb.value = data.breadcrumb || [];
+    usedSize.value = data.usedSize || 0;
+    storageType.value = data.storageType || 'KV';
+    selectedIds.value = [];
+  } catch (e) {
+    // 错误提示由拦截器处理
+  } finally {
+    loading.value = false;
+  }
+}
+
+function onSearch() {
+  loadList();
+}
+
+function onRowClick(row) {
+  if (row.isFolder) {
+    keyword.value = '';
+    goFolder(row.driveId);
+  } else if (canPreview(row)) {
+    preview(row);
+  }
+}
+
+function goRoot() {
+  keyword.value = '';
+  parentId.value = 0;
+  loadList();
+}
+
+function goFolder(id) {
+  keyword.value = '';
+  parentId.value = id;
+  loadList();
+}
+
+function onSelectionChange(rows) {
+  selectedIds.value = rows.map(r => r.driveId);
+}
+
+function triggerUpload() {
+  fileInputRef.value && fileInputRef.value.click();
+}
+
+async function uploadFiles(files) {
+  if (!hasUploadPerm.value) return;
+  const targetParentId = isSearching.value ? parentId.value : parentId.value;
+  const arr = Array.from(files || []);
+  if (!arr.length) return;
+
+  let failCount = 0;
+  for (const file of arr) {
+    const task = {
+      uid: `${Date.now()}-${Math.random()}`,
+      name: file.name,
+      percent: 0,
+      status: ''
+    };
+    uploadQueue.value.push(task);
+    try {
+      await driveUpload(file, targetParentId, (e) => {
+        if (e.total) {
+          task.percent = Math.min(99, Math.round((e.loaded * 100) / e.total));
+        }
+      });
+      task.percent = 100;
+      task.status = 'success';
+    } catch (err) {
+      task.status = 'exception';
+      task.percent = 100;
+      failCount++;
+      ElMessage.error(`${file.name}: ${err?.message || t('uploadFail')}`);
+    }
+  }
+
+  if (failCount === 0) {
+    ElMessage.success(t('uploadSuccess'));
+  } else {
+    ElMessage.warning(t('uploadPartialFail'));
+  }
+
+  await loadList();
+  setTimeout(() => {
+    uploadQueue.value = uploadQueue.value.filter(i => !i.status);
+  }, 1500);
+}
+
+function onFileChange(e) {
+  uploadFiles(e.target.files);
+  e.target.value = '';
+}
+
+function onDragOver(e) {
+  if (!hasUploadPerm.value) return;
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+    dragging.value = true;
+  }
+}
+
+function onDragLeave(e) {
+  if (e.currentTarget === e.target || e.currentTarget.contains(e.relatedTarget)) {
+    dragging.value = false;
+  }
+}
+
+function onDrop(e) {
+  dragging.value = false;
+  if (!hasUploadPerm.value) return;
+  const files = e.dataTransfer?.files;
+  if (files && files.length) {
+    uploadFiles(files);
+  }
+}
+
+function openMkdir() {
+  nameDialog.value = {
+    show: true,
+    mode: 'mkdir',
+    id: null,
+    title: t('newFolder'),
+    name: '',
+    loading: false
+  };
+}
+
+function openRename(row) {
+  nameDialog.value = {
+    show: true,
+    mode: 'rename',
+    id: row.driveId,
+    title: t('rename'),
+    name: row.name,
+    loading: false
+  };
+}
+
+async function submitNameDialog() {
+  const name = (nameDialog.value.name || '').trim();
+  if (!name) {
+    ElMessage.warning(t('fileNamePlaceholder'));
+    return;
+  }
+  nameDialog.value.loading = true;
+  try {
+    if (nameDialog.value.mode === 'mkdir') {
+      await driveMkdir(name, isSearching.value ? parentId.value : parentId.value);
+      ElMessage.success(t('mkdirSuccess'));
+    } else {
+      await driveRename(nameDialog.value.id, name);
+      ElMessage.success(t('renameSuccess'));
+    }
+    nameDialog.value.show = false;
+    await loadList();
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    nameDialog.value.loading = false;
+  }
+}
+
+async function deleteSelected() {
+  if (!selectedIds.value.length) return;
+  const items = list.value.filter(i => selectedIds.value.includes(i.driveId));
+  await removeItems(items);
+}
+
+async function removeItems(rows) {
+  const ids = rows.map(r => r.driveId);
+  if (!ids.length) return;
+  try {
+    await ElMessageBox.confirm(t('deleteDriveConfirm'), t('delete'), {
+      type: 'warning',
+      confirmButtonText: t('delete'),
+      cancelButtonText: t('cancel') || '取消'
+    });
+  } catch (e) {
+    return;
+  }
+  try {
+    await driveDelete(ids);
+    ElMessage.success(t('deleted') || '已删除');
+    await loadList();
+  } catch (e) {
+    // 拦截器已提示
+  }
+}
+
+async function download(row) {
+  try {
+    const blob = await driveFetchBlob(row.driveId, false);
+    saveBlobAsFile(blob, row.name);
+  } catch (e) {
+    ElMessage.error(e.message || t('uploadFail'));
+  }
+}
+
+async function preview(row) {
+  clearPreviewUrls();
+  previewDialog.value = {
+    show: true,
+    loading: true,
+    kind: '',
+    name: row.name,
+    url: '',
+    text: ''
+  };
+  try {
+    const blob = await driveFetchBlob(row.driveId, true);
+    const type = row.mimeType || blob.type || '';
+    const name = (row.name || '').toLowerCase();
+    if (type.startsWith('image/')) {
+      previewDialog.value.kind = 'image';
+      const url = URL.createObjectURL(blob);
+      previewUrls.value.push(url);
+      previewDialog.value.url = url;
+    } else if (type.includes('pdf') || name.endsWith('.pdf')) {
+      previewDialog.value.kind = 'pdf';
+      const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+      previewUrls.value.push(url);
+      previewDialog.value.url = url;
+    } else {
+      previewDialog.value.kind = 'text';
+      const text = await blob.text();
+      previewDialog.value.text = text.slice(0, 200000);
+    }
+  } catch (e) {
+    previewDialog.value.show = false;
+    ElMessage.error(e.message);
+  } finally {
+    previewDialog.value.loading = false;
+  }
+}
+
+function clearPreviewUrls() {
+  previewUrls.value.forEach(u => URL.revokeObjectURL(u));
+  previewUrls.value = [];
+}
+
+function closePreview() {
+  clearPreviewUrls();
+}
+
+onMounted(loadList);
+onUnmounted(clearPreviewUrls);
+</script>
+
+<style lang="scss" scoped>
+.drive-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  background: var(--el-bg-color);
+  border-radius: 8px;
+  position: relative;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+
+  .toolbar-left, .toolbar-right {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .search-input {
+    width: 260px;
+  }
+
+  .storage-tag {
+    font-weight: bold;
+  }
+
+  .used-size {
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    margin-right: 4px;
+  }
+}
+
+.path-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px 10px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+
+  .crumb-link {
+    cursor: pointer;
+    color: var(--el-text-color-regular);
+
+    &:hover {
+      color: var(--el-color-primary);
+    }
+  }
+
+  .search-tip {
+    font-size: 13px;
+    color: var(--el-color-primary);
+  }
+}
+
+.content-area {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.upload-box {
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  max-height: 160px;
+  overflow: auto;
+
+  .upload-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 4px;
+  }
+
+  .upload-name {
+    width: 240px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .upload-progress {
+    flex: 1;
+  }
+}
+
+.drive-table {
+  flex: 1;
+  width: 100%;
+  background: transparent;
+}
+
+.name-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 0;
+  padding: 4px 0;
+
+  .file-icon {
+    flex-shrink: 0;
+    color: var(--el-color-primary);
+  }
+
+  .folder-color {
+    color: #e6a23c;
+  }
+
+  .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .folder-name {
+    font-weight: 500;
+  }
+}
+
+.drag-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  border: 2px dashed var(--el-color-primary);
+  border-radius: 10px;
+  background: var(--el-color-primary-light-9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0.95;
+
+  .drag-tip {
+    text-align: center;
+    color: var(--el-color-primary);
+  }
+}
+
+.preview-body {
+  min-height: 220px;
+  max-height: 70vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: auto;
+
+  .preview-img {
+    max-width: 100%;
+    max-height: 68vh;
+    object-fit: contain;
+  }
+
+  .preview-frame {
+    width: 100%;
+    height: 65vh;
+    border: none;
+  }
+
+  .preview-text {
+    width: 100%;
+    align-self: flex-start;
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-family: var(--font-mono, monospace);
+    font-size: 13px;
+    margin: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .drive-page {
+    padding: 10px;
+  }
+
+  .toolbar .search-input {
+    width: 180px;
+  }
+}
+</style>

@@ -1,0 +1,65 @@
+import http from '@/axios/index.js';
+import {useSettingStore} from '@/store/setting.js';
+
+export function driveList(params) {
+    return http.get('/drive/list', {params});
+}
+
+export function driveMkdir(name, parentId) {
+    return http.post('/drive/mkdir', {name, parentId});
+}
+
+export function driveRename(id, name) {
+    return http.put('/drive/rename', {id, name});
+}
+
+export function driveUpload(file, parentId, onUploadProgress) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('parentId', parentId);
+    return http.post('/drive/upload', formData, {
+        noMsg: true,
+        onUploadProgress
+    });
+}
+
+export function driveDelete(ids) {
+    return http.delete('/drive/delete', {params: {ids: ids.join(',')}});
+}
+
+export async function driveFetchBlob(id, inline = false) {
+    const baseURL = import.meta.env.VITE_BASE_URL || '';
+    const settingStore = useSettingStore();
+    const resp = await fetch(`${baseURL}/drive/download?id=${encodeURIComponent(id)}${inline ? '&inline=1' : ''}`, {
+        method: 'GET',
+        headers: {
+            Authorization: `${localStorage.getItem('token') || ''}`,
+            'accept-language': settingStore.lang || 'zh'
+        }
+    });
+
+    const contentType = resp.headers.get('content-type') || '';
+    if (!resp.ok || contentType.includes('application/json')) {
+        let msg = `HTTP ${resp.status}`;
+        try {
+            const errData = await resp.json();
+            if (errData && errData.message) msg = errData.message;
+        } catch (e) {
+            // 非 JSON 错误响应
+        }
+        throw new Error(msg);
+    }
+
+    return await resp.blob();
+}
+
+export function saveBlobAsFile(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

@@ -98,8 +98,21 @@ const en = {
 		"系统设置": "System Settings",
 		"设置查看": "View Settings",
 		"设置修改": "Change Settings",
-		"发件重置": "Reset Send Count"
-	}
+		"发件重置": "Reset Send Count",
+		"云盘": "Cloud Drive",
+		"云盘查看": "View Drive",
+		"云盘上传": "Upload Files",
+		"云盘删除": "Delete Files"
+	},
+	driveNameEmpty: 'Name cannot be empty',
+	driveNameInvalid: 'Invalid name: cannot contain slashes and must be under 200 characters',
+	driveDuplicateName: 'An item with the same name already exists',
+	driveFolderNotExist: 'Target folder does not exist',
+	driveFileNotExist: 'File does not exist or access denied',
+	driveFileRequired: 'Please select a file or item',
+	driveFileTooLarge: 'File is too large. Max {{size}}MB per file in current storage mode',
+	driveFileMissing: 'File content is missing from storage',
+	driveDeleteTooMany: 'Too many items to delete at once (max {{count}} including folder contents). Please delete in batches'
 };
 
 export default en;

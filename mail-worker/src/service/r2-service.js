@@ -41,7 +41,27 @@ const r2Service = {
 	},
 
 	async getObj(c, key) {
-		return await c.env.r2.get(key);
+
+		const storageType = await this.storageType(c);
+
+		if (storageType === 'R2') {
+			return await c.env.r2.get(key);
+		}
+
+		if (storageType === 'KV') {
+			const obj = await c.env.kv.getWithMetadata(key, { type: 'arrayBuffer' });
+			if (!obj || obj.value === null || obj.value === undefined) return null;
+			return {
+				body: obj.value,
+				httpMetadata: obj.metadata || {}
+			};
+		}
+
+		if (storageType === 'S3') {
+			return await s3Service.getObj(c, key);
+		}
+
+		return null;
 	},
 
 	async delete(c, key) {
