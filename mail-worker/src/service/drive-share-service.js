@@ -8,7 +8,7 @@ import { t } from '../i18n/i18n';
 import driveService, { KV_MAX_FILE_SIZE, OBJ_MAX_FILE_SIZE } from './drive-service';
 import { v4 as uuidv4 } from 'uuid';
 
-const MAX_SHARE_FILES = 100;
+const MAX_SHARE_ITEMS = 500;
 
 function contentDisposition(dispositionType, filename) {
 	const safeAscii = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_');
@@ -38,11 +38,12 @@ const driveShareService = {
 		let items = [];
 		try {
 			const res = await c.env.db.prepare(`
-				SELECT d.drive_id AS driveId, d.name AS name, d.size AS size, d.mime_type AS mimeType,
+				SELECT si.is_folder AS isFolder, si.path AS path,
+				       d.drive_id AS driveId, d.name AS name, d.size AS size, d.mime_type AS mimeType,
 				       d.create_time AS createTime, d.storage_key AS storageKey
 				FROM drive_share_item si
 				JOIN drive d ON d.drive_id = si.drive_id
-				WHERE si.share_id = ? AND d.is_folder = 0 AND d.storage_key IS NOT NULL
+				WHERE si.share_id = ?
 				ORDER BY si.item_id ASC
 			`).bind(share.shareId).all();
 			items = res.results || [];
@@ -55,6 +56,8 @@ const driveShareService = {
 			const row = await orm(c).select().from(drive).where(eq(drive.driveId, share.driveId)).get();
 			if (row && row.isFolder !== 1 && row.storageKey) {
 				items = [{
+					isFolder: 0,
+					path: row.name,
 					driveId: row.driveId,
 					name: row.name,
 					size: row.size || 0,
@@ -92,31 +95,62 @@ const driveShareService = {
 		if (!idList.length) {
 			throw new BizError(t('driveFileRequired'));
 		}
-		if (idList.length > MAX_SHARE_FILES) {
-			throw new BizError(t('shareTooMany', { count: MAX_SHARE_FILES }));
+		if (idList.length > MAX_SHARE_ITEMS) {
+			throw new BizError(t('shareTooMany', { count: MAX_SHARE_ITEMS }));
 		}
 
 		const foundMap = new Map();
 		for (let i = 0; i < idList.length; i += 50) {
 			const rows = await orm(c).select().from(drive).where(
-				and(eq(drive.userId, userId), eq(drive.isFolder, 0), inArray(drive.driveId, idList.slice(i, i + 50)))
+				and(eq(drive.userId, userId), inArray(drive.driveId, idList.slice(i, i + 50)))
 			).all();
 			for (const r of rows) {
-				if (r.storageKey) foundMap.set(r.driveId, r);
+				if (r.isFolder === 1 || r.storageKey) foundMap.set(r.driveId, r);
 			}
 		}
-		const validIds = idList.filter(id => foundMap.has(id));
-		if (!validIds.length) {
+		if (!foundMap.size) {
 			throw new BizError(t('driveFileNotExist'), 404);
 		}
 
 		// 单文件保持原有去重逻辑：同一文件重复分享返回同一链接
-		if (validIds.length === 1) {
-			const exist = await orm(c).select().from(driveShare).where(
-				and(eq(driveShare.driveId, validIds[0]), eq(driveShare.userId, userId))
-			).get();
-			if (exist) {
-				return { code: exist.code, createTime: exist.createTime };
+		if (foundMap.size === 1) {
+			const only = foundMap.values().next().value;
+			if (only.isFolder !== 1) {
+				const exist = await orm(c).select().from(driveShare).where(
+					and(eq(driveShare.driveId, only.driveId), eq(driveShare.userId, userId))
+				).get();
+				if (exist) {
+					return { code: exist.code, createTime: exist.createTime };
+				}
+			}
+		}
+
+		// 递归展开文件夹：文件夹存 is_folder=1 + path（相对路径，含根文件夹名），文件存 path
+		const folderItems = [];
+		const fileItems = [];
+		const visited = new Set();
+		const stack = [...foundMap.values()].map(r => ({ row: r, path: r.isFolder === 1 ? r.name : '' }));
+		while (stack.length) {
+			const { row, path } = stack.pop();
+			if (visited.has(row.driveId)) continue;
+			visited.add(row.driveId);
+			if (row.isFolder === 1) {
+				folderItems.push({ driveId: row.driveId, path });
+				const children = await orm(c).select().from(drive).where(
+					and(eq(drive.userId, userId), eq(drive.parentId, row.driveId))
+				).all();
+				for (const ch of children) {
+					if (visited.has(ch.driveId)) continue;
+					if (folderItems.length + fileItems.length + stack.length >= MAX_SHARE_ITEMS * 2) {
+						throw new BizError(t('shareTooMany', { count: MAX_SHARE_ITEMS }));
+					}
+					stack.push({ row: ch, path: `${path}/${ch.name}` });
+				}
+			} else if (row.storageKey) {
+				fileItems.push({ driveId: row.driveId, path });
+				if (fileItems.length > MAX_SHARE_ITEMS) {
+					throw new BizError(t('shareTooMany', { count: MAX_SHARE_ITEMS }));
+				}
 			}
 		}
 
@@ -127,44 +161,58 @@ const driveShareService = {
 			code = makeCode();
 		}
 
-		// 单文件存 drive_id 便于兼容与去重；多文件 drive_id 存 0，明细存 drive_share_item
+		// 单文件存 drive_id 便于兼容与去重；其余 drive_id 存 0，明细存 drive_share_item
+		const singleFileId = foundMap.size === 1 && fileItems.length === 1 && !folderItems.length
+			? fileItems[0].driveId : 0;
 		const created = await orm(c).insert(driveShare).values({
 			code,
-			driveId: validIds.length === 1 ? validIds[0] : 0,
+			driveId: singleFileId,
 			userId
 		}).returning({ shareId: driveShare.shareId, code: driveShare.code, createTime: driveShare.createTime }).get();
 
-		const stmts = validIds.map(id =>
-			c.env.db.prepare('INSERT OR IGNORE INTO drive_share_item (share_id, drive_id) VALUES (?, ?)').bind(created.shareId, id)
-		);
-		await c.env.db.batch(stmts);
+		const stmts = [
+			...folderItems.map(f => c.env.db.prepare(
+				'INSERT OR IGNORE INTO drive_share_item (share_id, drive_id, is_folder, path) VALUES (?, ?, 1, ?)'
+			).bind(created.shareId, f.driveId, f.path)),
+			...fileItems.map(f => c.env.db.prepare(
+				'INSERT OR IGNORE INTO drive_share_item (share_id, drive_id, is_folder, path) VALUES (?, ?, 0, ?)'
+			).bind(created.shareId, f.driveId, f.path))
+		];
+		for (let i = 0; i < stmts.length; i += 100) {
+			await c.env.db.batch(stmts.slice(i, i + 100));
+		}
 
 		return { code: created.code, createTime: created.createTime };
 	},
 
 	async info(c, code) {
 		const { share, items } = await this.findShareItems(c, code);
-		const files = items.map(i => ({
+		const fileRows = items.filter(i => !Number(i.isFolder));
+		const folderRows = items.filter(i => Number(i.isFolder) === 1);
+		const files = fileRows.map(i => ({
 			driveId: i.driveId,
 			name: i.name,
 			size: i.size || 0,
 			mimeType: i.mimeType || 'application/octet-stream',
-			createTime: i.createTime
+			createTime: i.createTime,
+			path: i.path || ''
 		}));
 		const first = files[0];
 		const totalSize = files.reduce((sum, f) => sum + (f.size || 0), 0);
+		const topName = first ? first.name : (folderRows[0] ? String(folderRows[0].path || folderRows[0].name).split('/')[0] : '');
 
 		return {
 			code: share.code,
 			isMultiple: files.length > 1,
+			isFolderShare: folderRows.length > 0,
 			files,
 			fileCount: files.length,
 			totalSize,
 			// 保留单文件顶层字段兼容旧逻辑
-			name: first.name,
-			size: first.size,
-			mimeType: first.mimeType,
-			createTime: first.createTime,
+			name: topName,
+			size: first ? first.size : 0,
+			mimeType: first ? first.mimeType : '',
+			createTime: first ? first.createTime : share.createTime,
 			downloadCount: share.downloadCount || 0,
 			shareTime: share.createTime
 		};
@@ -172,13 +220,17 @@ const driveShareService = {
 
 	async download(c, code, inline, driveIdParam) {
 		const { share, items } = await this.findShareItems(c, code);
-		let target = items[0];
+		const fileRows = items.filter(i => !Number(i.isFolder));
+		let target = fileRows[0];
 		const reqId = Number(driveIdParam || 0);
 		if (reqId > 0) {
-			target = items.find(i => Number(i.driveId) === reqId);
+			target = fileRows.find(i => Number(i.driveId) === reqId);
 			if (!target) {
 				throw new BizError(t('shareNotFound'), 404);
 			}
+		}
+		if (!target) {
+			throw new BizError(t('driveFileMissing'), 404);
 		}
 
 		const obj = await r2Service.getObj(c, target.storageKey);
@@ -221,7 +273,63 @@ const driveShareService = {
 		const failed = [];
 		let firstError = null;
 
-		for (const item of selected) {
+		// 按相对路径逐级创建/复用目录，还原分享时的文件夹结构
+		const dirCache = new Map();
+		const ensureDir = async (segments) => {
+			let cur = cleanParentId;
+			let key = '';
+			for (const seg of segments) {
+				key = key ? `${key}/${seg}` : seg;
+				if (dirCache.has(key)) {
+					cur = dirCache.get(key);
+					continue;
+				}
+				let name;
+				try {
+					name = driveService.validateName(seg);
+				} catch (e) {
+					name = 'folder';
+				}
+				let row = await orm(c).select().from(drive).where(
+					and(eq(drive.userId, userId), eq(drive.parentId, cur), eq(drive.isFolder, 1), eq(drive.name, name))
+				).get();
+				if (!row) {
+					row = await orm(c).insert(drive).values({
+						userId,
+						name,
+						parentId: cur,
+						isFolder: 1,
+						size: 0
+					}).returning({ driveId: drive.driveId, name: drive.name, size: drive.size, parentId: drive.parentId }).get();
+					saved.push(row);
+				}
+				dirCache.set(key, row.driveId);
+				cur = row.driveId;
+			}
+			return cur;
+		};
+
+		// 空文件夹分享：没有文件时按文件夹条目创建目录树
+		const selectedFiles = selected.filter(i => !Number(i.isFolder));
+		if (!selectedFiles.length) {
+			for (const f of selected.filter(i => Number(i.isFolder) === 1)) {
+				try {
+					const segs = String(f.path || '').split('/').filter(Boolean);
+					if (segs.length) await ensureDir(segs);
+				} catch (err) {
+					if (!firstError) firstError = err;
+				}
+			}
+			if (!saved.length && !firstError) {
+				return { saved, failed };
+			}
+			if (!saved.length) {
+				throw firstError || new BizError(t('driveFileMissing'), 404);
+			}
+			return { saved, failed };
+		}
+
+		for (const item of selectedFiles) {
 			try {
 				if ((item.size || 0) > maxSize) {
 					throw new BizError(t('driveFileTooLarge', { size: Math.round(maxSize / 1024 / 1024) }));
@@ -241,7 +349,14 @@ const driveShareService = {
 				} catch (e) {
 					safeName = 'file';
 				}
-				const finalName = await driveService.uniqueFileName(c, userId, cleanParentId, safeName);
+
+				// path 最后一段是文件名本身，前面的段是目录
+				const segs = String(item.path || '').split('/').filter(Boolean);
+				if (segs.length > 1) segs.pop();
+				else segs.length = 0;
+				const targetDir = segs.length ? await ensureDir(segs) : cleanParentId;
+
+				const finalName = await driveService.uniqueFileName(c, userId, targetDir, safeName);
 				const mimeType = item.mimeType || 'application/octet-stream';
 				const storageKey = `drive/${userId}/${uuidv4()}`;
 
@@ -253,7 +368,7 @@ const driveShareService = {
 				const row = await orm(c).insert(drive).values({
 					userId,
 					name: finalName,
-					parentId: cleanParentId,
+					parentId: targetDir,
 					isFolder: 0,
 					size: buff.byteLength,
 					mimeType,

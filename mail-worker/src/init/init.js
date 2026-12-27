@@ -31,8 +31,25 @@ const dbInit = {
 		await this.v2_10DB(c);
 		await this.v2_11DB(c);
 		await this.v2_12DB(c);
+		await this.v2_13DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_13DB(c) {
+		try {
+			const cols = await c.env.db.prepare(`PRAGMA table_info(drive_share_item)`).all();
+			const names = (cols.results || []).map(r => r.name);
+			if (!names.includes('is_folder')) {
+				await c.env.db.prepare(`ALTER TABLE drive_share_item ADD COLUMN is_folder INTEGER NOT NULL DEFAULT 0`).run();
+			}
+			if (!names.includes('path')) {
+				await c.env.db.prepare(`ALTER TABLE drive_share_item ADD COLUMN path TEXT NOT NULL DEFAULT ''`).run();
+			}
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_drive_share_item_share ON drive_share_item (share_id)`).run();
+		} catch (e) {
+			console.warn(`升级云盘分享子表失败：${e.message}`);
+		}
 	},
 
 	async v2_12DB(c) {

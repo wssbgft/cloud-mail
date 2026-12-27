@@ -103,16 +103,16 @@
               <el-button link type="primary" size="small" @click.stop="download(row)">
                 {{ $t('download') }}
               </el-button>
-              <el-button
-                  link
-                  type="primary"
-                  size="small"
-                  :loading="sharingIds.includes(row.driveId)"
-                  @click.stop="shareItem(row)"
-              >
-                {{ $t('share') }}
-              </el-button>
             </template>
+            <el-button
+                link
+                type="primary"
+                size="small"
+                :loading="sharingIds.includes(row.driveId)"
+                @click.stop="shareItem(row)"
+            >
+              {{ $t('share') }}
+            </el-button>
             <el-button v-perm="'drive:upload'" link type="primary" size="small" @click.stop="openRename(row)">
               {{ $t('rename') }}
             </el-button>
@@ -473,7 +473,7 @@ async function copyText(text) {
   return ok;
 }
 
-const selectedFileIds = computed(() => list.value.filter(r => selectedIds.value.includes(r.driveId) && !r.isFolder).map(r => r.driveId));
+const selectedFileIds = computed(() => list.value.filter(r => selectedIds.value.includes(r.driveId)).map(r => r.driveId));
 const batchSharing = ref(false);
 
 async function doCreateAndCopyShare(payload) {

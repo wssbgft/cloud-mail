@@ -36,7 +36,7 @@
                 @error="imgError = true"
             />
             <div v-else class="file-icon-wrap">
-              <Icon :icon="isImage ? 'mc:picture' : 'ep:document'" width="56" height="56" />
+              <Icon :icon="isImage ? 'mc:picture' : (!files.length ? 'ep:folder-opened' : 'ep:document')" width="56" height="56" />
             </div>
           </div>
           <h1 class="file-title">{{ info.name }}</h1>
@@ -44,7 +44,7 @@
 
         <!-- 多文件视图 -->
         <template v-else>
-          <h1 class="file-title">{{ $t('shareFileTitle') }}（{{ files.length }}）</h1>
+          <h1 class="file-title">{{ multiTitle }}（{{ files.length }}）</h1>
           <div class="multi-panel">
             <div class="multi-toolbar">
               <el-checkbox
@@ -65,6 +65,7 @@
                 <Icon icon="ep:document" v-else width="20" height="20" class="row-icon" />
                 <div class="row-main" :title="f.name">
                   <div class="row-name">{{ f.name }}</div>
+                  <div v-if="dirOf(f)" class="row-path">{{ dirOf(f) }}</div>
                   <div class="row-size">{{ formatSize(f.size) }}</div>
                 </div>
                 <el-button link type="primary" size="small" @click="downloadOne(f)">
@@ -90,7 +91,7 @@
           </div>
         </div>
 
-        <el-button v-if="!isMultiple" type="primary" size="large" class="download-btn" @click="downloadOne()">
+        <el-button v-if="!isMultiple && files.length" type="primary" size="large" class="download-btn" @click="downloadOne()">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-right: 8px">
             <path d="M11 3h2v10h4l-5 5-5-5h4V3zM5 19h14v2H5v-2z"/>
           </svg>
@@ -262,6 +263,14 @@ const targetFolderId = ref(0);
 const siteTitle = computed(() => settingStore.settings?.title || 'Cloud Mail');
 const files = computed(() => info.value?.files || []);
 const isMultiple = computed(() => files.value.length > 1);
+const multiTitle = computed(() => (info.value?.isFolderShare && info.value?.name) ? info.value.name : t('shareFileTitle'));
+
+function dirOf(f) {
+  const segs = String(f.path || '').split('/').filter(Boolean);
+  if (segs.length > 1) segs.pop();
+  else return '';
+  return segs.join(' / ');
+}
 const isImage = computed(() => !isMultiple.value && (info.value?.mimeType || '').startsWith('image/'));
 const previewUrl = computed(() => {
   const fid = files.value[0]?.driveId;
@@ -315,7 +324,9 @@ async function loadInfo() {
     const data = await driveShareInfo(code);
     info.value = data;
     selectedIds.value = (data.files || []).map(f => f.driveId);
-    document.title = data.isMultiple ? `${data.fileCount} files - ${siteTitle.value}` : `${data.name} - ${siteTitle.value}`;
+    document.title = data.isFolderShare && data.name
+        ? `${data.name} - ${siteTitle.value}`
+        : (data.isMultiple ? `${data.fileCount} files - ${siteTitle.value}` : `${data.name} - ${siteTitle.value}`);
   } catch (e) {
     errorMsg.value = e?.message || '';
   } finally {
@@ -656,6 +667,15 @@ onMounted(async () => {
       .row-name {
         font-size: 13px;
         color: var(--alice);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .row-path {
+        font-size: 11px;
+        color: var(--dim);
+        margin-top: 1px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
