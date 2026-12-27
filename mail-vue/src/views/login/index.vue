@@ -17,7 +17,7 @@
           <el-input :class="settingStore.settings.loginDomain === 0 ? 'email-input' : ''" v-model="form.email"
                     type="text" :placeholder="$t('emailAccount')" autocomplete="off">
             <template #append v-if="settingStore.settings.loginDomain === 0">
-              <div @click.stop="openSelect">
+              <div class="suffix-trigger" @click.stop="openSelect">
                 <el-select
                     v-if="show === 'login'"
                     ref="mySelect"
@@ -52,7 +52,7 @@
           <el-input class="email-input" v-model="registerForm.email" type="text" :placeholder="$t('emailAccount')"
                     autocomplete="off">
             <template #append>
-              <div @click.stop="openSelect">
+              <div class="suffix-trigger" @click.stop="openSelect">
                 <el-select
                     v-if="show !== 'login'"
                     ref="mySelect"
@@ -110,7 +110,7 @@
       <div class="bind-container">
         <el-input v-model="bindForm.email" type="text" :placeholder="$t('emailAccount')" autocomplete="off">
           <template #append>
-            <div @click.stop="openSelect">
+            <div class="suffix-trigger" @click.stop="openSelect">
               <el-select
                   ref="mySelect"
                   v-model="suffix"
@@ -673,7 +673,7 @@ function submitRegister() {
 
 .setting-icon {
   position: relative;
-  top: 6px;
+  top: 0;
 }
 
 .github {
@@ -711,8 +711,9 @@ function submitRegister() {
 
 .select {
   position: absolute;
-  right: 30px;
-  width: 100px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   pointer-events: none;
 }

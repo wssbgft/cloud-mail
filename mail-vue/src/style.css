@@ -393,6 +393,45 @@ button, input, select, textarea {
 .el-input-group__append, .el-input-group__prepend {
     color: var(--el-text-color-primary) !important;
 }
+/* 邮箱后缀输入：竖屏/窄屏防偏移 */
+.el-input-group {
+    max-width: 100%;
+}
+.el-input-group > .el-input__wrapper {
+    min-width: 0;
+}
+.el-input-group__append {
+    min-width: 0;
+    max-width: 45%;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+.suffix-trigger {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    color: var(--el-text-color-primary);
+}
+.suffix-trigger > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.suffix-trigger .setting-icon {
+    flex-shrink: 0;
+}
+.suffix-trigger .select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    pointer-events: none;
+}
 .el-input {
     --el-input-text-color: var(--el-text-color-primary) !important;
 }

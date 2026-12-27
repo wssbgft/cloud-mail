@@ -157,7 +157,7 @@
       <div class="container">
         <el-input v-model="addForm.email" type="text" :placeholder="$t('emailAccount')" autocomplete="off">
           <template #append>
-            <div @click.stop="openSelect">
+            <div class="suffix-trigger" @click.stop="openSelect">
               <el-select
                   ref="mySelect"
                   v-model="addForm.suffix"
@@ -1201,8 +1201,9 @@ function adjustWidth() {
 
 .select {
   position: absolute;
-  right: 30px;
-  width: 100px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   opacity: 0;
   pointer-events: none;
 }
@@ -1233,7 +1234,7 @@ function adjustWidth() {
 
 .setting-icon {
   position: relative;
-  top: 6px;
+  top: 0;
 }
 
 .right-dropdown-item {

@@ -219,9 +219,13 @@
                   @keyup.enter="doLogin"
               >
                 <template #append v-if="isAppendDomain">
-                  <el-select v-model="suffix" style="width: 132px">
-                    <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
-                  </el-select>
+                  <div class="suffix-trigger" @click.stop="openSelect">
+                    <el-select ref="mySelect" v-model="suffix" class="select">
+                      <el-option v-for="d in domainList" :key="d" :label="d" :value="d" />
+                    </el-select>
+                    <span>{{ suffix }}</span>
+                    <Icon class="setting-icon" icon="mingcute:down-small-fill" width="18" height="18" />
+                  </div>
                 </template>
               </el-input>
 
@@ -288,6 +292,10 @@ const loginLoading = ref(false);
 const loginError = ref('');
 const loginForm = reactive({ email: '', password: '' });
 const suffix = ref('');
+const mySelect = ref(null);
+const openSelect = () => {
+  mySelect.value?.toggleMenu();
+};
 
 const sharePwd = ref('');
 const needPwd = ref(false);
@@ -994,8 +1002,8 @@ onMounted(async () => {
 }
 
 :deep(.suffix-input .el-input-group__append) {
-  padding: 0;
-  background: transparent;
+  padding: 0 8px;
+  background: var(--el-bg-color);
 }
 
 @media (max-width: 560px) {
