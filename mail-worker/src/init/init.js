@@ -30,8 +30,29 @@ const dbInit = {
 		await this.v2_9DB(c);
 		await this.v2_10DB(c);
 		await this.v2_11DB(c);
+		await this.v2_12DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_12DB(c) {
+		try {
+			await c.env.db.prepare(`
+				CREATE TABLE IF NOT EXISTS drive_share_item (
+					item_id INTEGER PRIMARY KEY AUTOINCREMENT,
+					share_id INTEGER NOT NULL,
+					drive_id INTEGER NOT NULL
+				)
+			`).run();
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_drive_share_item_share ON drive_share_item (share_id)`).run();
+			await c.env.db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_drive_share_item_uniq ON drive_share_item (share_id, drive_id)`).run();
+			await c.env.db.prepare(`
+				INSERT OR IGNORE INTO drive_share_item (share_id, drive_id)
+				SELECT share_id, drive_id FROM drive_share WHERE drive_id IS NOT NULL AND drive_id > 0
+			`).run();
+		} catch (e) {
+			console.warn(`创建云盘分享子表失败：${e.message}`);
+		}
 	},
 
 	async v2_11DB(c) {

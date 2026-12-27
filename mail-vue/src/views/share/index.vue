@@ -14,8 +14,7 @@
         {{ $t('shareFileTitle') }}
       </div>
 
-      <div v-if="loading" class="state-box" v-loading="loading" style="min-height: 220px">
-      </div>
+      <div v-if="loading" class="state-box" v-loading="loading" style="min-height: 220px"></div>
 
       <div v-else-if="errorMsg" class="state-box">
         <div class="error-icon">
@@ -26,25 +25,60 @@
       </div>
 
       <template v-else-if="info">
-        <div class="file-hero">
-          <img
-              v-if="isImage && !imgError"
-              :src="previewUrl"
-              :alt="info.name"
-              class="file-preview"
-              @error="imgError = true"
-          />
-          <div v-else class="file-icon-wrap">
-            <Icon :icon="isImage ? 'mc:picture' : 'ep:document'" width="56" height="56" />
+        <!-- 单文件视图 -->
+        <template v-if="!isMultiple">
+          <div class="file-hero">
+            <img
+                v-if="isImage && !imgError"
+                :src="previewUrl"
+                :alt="info.name"
+                class="file-preview"
+                @error="imgError = true"
+            />
+            <div v-else class="file-icon-wrap">
+              <Icon :icon="isImage ? 'mc:picture' : 'ep:document'" width="56" height="56" />
+            </div>
           </div>
-        </div>
+          <h1 class="file-title">{{ info.name }}</h1>
+        </template>
 
-        <h1 class="file-title">{{ info.name }}</h1>
+        <!-- 多文件视图 -->
+        <template v-else>
+          <h1 class="file-title">{{ $t('shareFileTitle') }}（{{ files.length }}）</h1>
+          <div class="multi-panel">
+            <div class="multi-toolbar">
+              <el-checkbox
+                  :model-value="allChecked"
+                  :indeterminate="indeterminate"
+                  @change="toggleAll"
+              >{{ $t('selectAllFiles') }}</el-checkbox>
+              <span class="sel-count">{{ $t('selectedCount', { count: selectedIds.length }) }}</span>
+            </div>
+            <div class="multi-list">
+              <div v-for="f in files" :key="f.driveId" class="multi-row">
+                <el-checkbox
+                    :model-value="selectedIds.includes(f.driveId)"
+                    @change="(v) => toggleOne(f.driveId, v)"
+                    style="margin-right: 8px"
+                />
+                <Icon icon="mc:picture" v-if="(f.mimeType || '').startsWith('image/')" width="20" height="20" class="row-icon" />
+                <Icon icon="ep:document" v-else width="20" height="20" class="row-icon" />
+                <div class="row-main" :title="f.name">
+                  <div class="row-name">{{ f.name }}</div>
+                  <div class="row-size">{{ formatSize(f.size) }}</div>
+                </div>
+                <el-button link type="primary" size="small" @click="downloadOne(f)">
+                  {{ $t('download') }}
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </template>
 
         <div class="meta-grid">
           <div class="meta-item">
-            <span class="meta-label">{{ $t('fileSize') }}</span>
-            <span class="meta-value">{{ formatSize(info.size) }}</span>
+            <span class="meta-label">{{ isMultiple ? $t('totalSizeLabel') : $t('fileSize') }}</span>
+            <span class="meta-value">{{ formatSize(isMultiple ? info.totalSize : info.size) }}</span>
           </div>
           <div class="meta-item">
             <span class="meta-label">{{ $t('uploadTime') }}</span>
@@ -56,35 +90,47 @@
           </div>
         </div>
 
-        <el-button type="primary" size="large" class="download-btn" @click="doDownload">
+        <el-button v-if="!isMultiple" type="primary" size="large" class="download-btn" @click="downloadOne()">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-right: 8px">
             <path d="M11 3h2v10h4l-5 5-5-5h4V3zM5 19h14v2H5v-2z"/>
           </svg>
           {{ $t('downloadFile') }}
         </el-button>
+        <template v-else>
+          <el-button type="primary" size="large" class="download-btn" :disabled="!selectedIds.length" @click="downloadSelected">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" style="margin-right: 8px">
+              <path d="M11 3h2v10h4l-5 5-5-5h4V3zM5 19h14v2H5v-2z"/>
+            </svg>
+            {{ $t('downloadSelected', { count: selectedIds.length }) }}
+          </el-button>
+          <div class="multi-dl-tip">{{ $t('multiDownloadTip') }}</div>
+        </template>
 
         <div class="sub-actions">
           <el-button link type="primary" @click="copyShareLink">{{ $t('copyLink') }}</el-button>
         </div>
 
         <div class="drive-save-box">
-          <!-- 刚转存成功 -->
-          <template v-if="savedInfo">
+          <!-- 转存成功结果 -->
+          <template v-if="saveResult">
             <div class="save-success-head">
               <Icon icon="mdi:check-circle" width="24" height="24" />
-              <span>{{ $t('saveSuccessTitle') }}</span>
+              <span>{{ $t('savedCountTitle', { count: saveResult.saved.length }) }}</span>
             </div>
-            <div class="saved-name">{{ savedInfo.name }}</div>
+            <div class="saved-name">{{ savedNamesPreview }}</div>
+            <div v-if="saveResult.failed && saveResult.failed.length" class="partial-fail">
+              {{ $t('partialFailTip', { count: saveResult.failed.length }) }}
+            </div>
             <div class="save-btn-row">
               <el-button type="primary" size="large" @click="goDrive">
                 <Icon icon="mc:folder" width="18" height="18" style="margin-right: 6px" />
                 {{ $t('openMyDrive') }}
               </el-button>
-              <el-button size="large" :loading="saving" @click="doSave">{{ $t('saveAgain') }}</el-button>
+              <el-button size="large" @click="saveResult = null">{{ $t('saveAgain') }}</el-button>
             </div>
           </template>
 
-          <!-- 已登录 -->
+          <!-- 已登录：选目录并转存 -->
           <template v-else-if="currentUser">
             <div class="login-user-row">
               <div class="login-user-info">
@@ -94,10 +140,31 @@
               </div>
               <el-button link type="primary" size="small" @click="switchAccount">{{ $t('switchAccount') }}</el-button>
             </div>
+
+            <div class="folder-label">{{ $t('chooseFolderLabel') }}</div>
+            <el-tree-select
+                v-model="targetFolderId"
+                :data="folderTree"
+                node-key="driveId"
+                :props="{ label: 'name', children: 'children' }"
+                check-strictly
+                default-expand-all
+                :render-after-expand="false"
+                size="large"
+                style="width: 100%; margin-bottom: 12px"
+            />
+
             <div class="save-sub">{{ $t('saveToDriveSub') }}</div>
-            <el-button type="primary" size="large" class="save-drive-btn" :loading="saving" @click="doSave">
+            <el-button
+                type="primary"
+                size="large"
+                class="save-drive-btn"
+                :loading="saving"
+                :disabled="isMultiple && !selectedIds.length"
+                @click="doSave"
+            >
               <Icon icon="mdi:folder-download-outline" width="20" height="20" style="margin-right: 8px" />
-              {{ $t('saveToDrive') }}
+              {{ $t('saveToDrive') }}{{ isMultiple ? ` (${selectedIds.length})` : '' }}
             </el-button>
           </template>
 
@@ -116,7 +183,7 @@
                   :class="isAppendDomain ? 'suffix-input' : ''"
                   autocomplete="off"
                   clearable
-                  @keyup.enter="doLoginAndSave"
+                  @keyup.enter="doLogin"
               >
                 <template #append v-if="isAppendDomain">
                   <el-select v-model="suffix" style="width: 132px">
@@ -131,14 +198,14 @@
                   show-password
                   :placeholder="$t('passwordPlaceholder')"
                   autocomplete="off"
-                  @keyup.enter="doLoginAndSave"
+                  @keyup.enter="doLogin"
               />
 
               <div v-if="loginError" class="login-error">{{ loginError }}</div>
 
-              <el-button type="primary" size="large" class="save-drive-btn" :loading="saving" @click="doLoginAndSave">
+              <el-button type="primary" size="large" class="save-drive-btn" :loading="loginLoading" @click="doLogin">
                 <Icon icon="mdi:login" width="20" height="20" style="margin-right: 8px" />
-                {{ $t('loginAndSave') }}
+                {{ $t('loginThenChoose') }}
               </el-button>
 
               <div class="login-foot-link">
@@ -160,7 +227,13 @@ import { Icon } from '@iconify/vue';
 import { ElMessage } from 'element-plus';
 import dayjs from 'dayjs';
 import { useSettingStore } from '@/store/setting.js';
-import { driveShareInfo, driveShareDownloadUrl, driveSaveShare, sharePageLogin } from '@/request/drive.js';
+import {
+  driveShareInfo,
+  driveShareDownloadUrl,
+  driveSaveShare,
+  sharePageLogin,
+  driveFolderList
+} from '@/request/drive.js';
 import { loginUserInfo } from '@/request/my.js';
 import { isEmail } from '@/utils/verify-utils.js';
 
@@ -173,20 +246,53 @@ const info = ref(null);
 const loading = ref(true);
 const errorMsg = ref('');
 const imgError = ref(false);
+const selectedIds = ref([]);
 
 const currentUser = ref(null);
-const savedInfo = ref(null);
+const saveResult = ref(null);
 const saving = ref(false);
+const loginLoading = ref(false);
 const loginError = ref('');
 const loginForm = reactive({ email: '', password: '' });
 const suffix = ref('');
 
+const folderList = ref([]);
+const targetFolderId = ref(0);
+
+const siteTitle = computed(() => settingStore.settings?.title || 'Cloud Mail');
+const files = computed(() => info.value?.files || []);
+const isMultiple = computed(() => files.value.length > 1);
+const isImage = computed(() => !isMultiple.value && (info.value?.mimeType || '').startsWith('image/'));
+const previewUrl = computed(() => {
+  const fid = files.value[0]?.driveId;
+  return driveShareDownloadUrl(code, true, isMultiple.value ? undefined : fid);
+});
+
 const domainList = computed(() => settingStore.domainList || []);
 const isAppendDomain = computed(() => Number(settingStore.settings?.loginDomain) === 0 && domainList.value.length > 0);
 
-const siteTitle = computed(() => settingStore.settings?.title || 'Cloud Mail');
-const isImage = computed(() => (info.value?.mimeType || '').startsWith('image/'));
-const previewUrl = computed(() => driveShareDownloadUrl(code, true));
+const allChecked = computed(() => files.value.length > 0 && selectedIds.value.length === files.value.length);
+const indeterminate = computed(() => selectedIds.value.length > 0 && selectedIds.value.length < files.value.length);
+
+const folderTree = computed(() => {
+  const map = new Map();
+  for (const f of folderList.value) {
+    map.set(f.driveId, { driveId: f.driveId, name: f.name, children: [] });
+  }
+  const roots = [];
+  for (const node of map.values()) {
+    const p = Number(node.parentId || 0);
+    if (p && map.has(p)) map.get(p).children.push(node);
+    else roots.push(node);
+  }
+  return [{ driveId: 0, name: t('rootFolder'), children: roots }];
+});
+
+const savedNamesPreview = computed(() => {
+  if (!saveResult.value?.saved?.length) return '';
+  const names = saveResult.value.saved.map(s => s.name);
+  return names.slice(0, 3).join('、') + (names.length > 3 ? ` ...` : '');
+});
 
 function formatSize(bytes) {
   const size = Number(bytes || 0);
@@ -206,8 +312,10 @@ async function loadInfo() {
   loading.value = true;
   errorMsg.value = '';
   try {
-    info.value = await driveShareInfo(code);
-    document.title = `${info.value.name} - ${siteTitle.value}`;
+    const data = await driveShareInfo(code);
+    info.value = data;
+    selectedIds.value = (data.files || []).map(f => f.driveId);
+    document.title = data.isMultiple ? `${data.fileCount} files - ${siteTitle.value}` : `${data.name} - ${siteTitle.value}`;
   } catch (e) {
     errorMsg.value = e?.message || '';
   } finally {
@@ -215,23 +323,55 @@ async function loadInfo() {
   }
 }
 
-function doDownload() {
+function triggerDownloadUrl(url, name) {
   const a = document.createElement('a');
-  a.href = driveShareDownloadUrl(code, false);
-  a.download = info.value?.name || 'file';
+  a.href = url;
+  a.download = name || 'file';
   a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+function bumpDownloadCount() {
   if (info.value) {
     setTimeout(() => {
       info.value.downloadCount = (info.value.downloadCount || 0) + 1;
-    }, 800);
+    }, 600);
+  }
+}
+
+function downloadOne(file) {
+  const target = file || files.value[0];
+  if (!target) return;
+  triggerDownloadUrl(driveShareDownloadUrl(code, false, target.driveId), target.name);
+  bumpDownloadCount();
+}
+
+async function downloadSelected() {
+  const targets = files.value.filter(f => selectedIds.value.includes(f.driveId));
+  for (let i = 0; i < targets.length; i++) {
+    downloadOne(targets[i]);
+    if (i < targets.length - 1) {
+      await new Promise(r => setTimeout(r, 450));
+    }
+  }
+}
+
+function toggleAll(val) {
+  selectedIds.value = val ? files.value.map(f => f.driveId) : [];
+}
+
+function toggleOne(id, val) {
+  if (val) {
+    if (!selectedIds.value.includes(id)) selectedIds.value.push(id);
+  } else {
+    selectedIds.value = selectedIds.value.filter(x => x !== id);
   }
 }
 
 async function copyShareLink() {
-  const url = window.location.href;
+  const url = `${window.location.origin}/share/${code}`;
   try {
     await navigator.clipboard.writeText(url);
     ElMessage({ message: t('linkCopied'), type: 'success', plain: true });
@@ -248,11 +388,20 @@ function goDrive() {
   window.location.href = '/drive';
 }
 
+async function loadFolders() {
+  try {
+    folderList.value = await driveFolderList() || [];
+  } catch (e) {
+    folderList.value = [];
+  }
+}
+
 async function checkLogin() {
   const token = localStorage.getItem('token');
   if (!token) return;
   try {
     currentUser.value = await loginUserInfo({ noMsg: true });
+    loadFolders();
   } catch (e) {
     currentUser.value = null;
     localStorage.removeItem('token');
@@ -264,7 +413,7 @@ function fullLoginEmail() {
   return isAppendDomain.value ? raw + suffix.value : raw;
 }
 
-async function doLoginAndSave() {
+async function doLogin() {
   loginError.value = '';
   const email = fullLoginEmail();
   if (!email || !loginForm.password) {
@@ -276,7 +425,7 @@ async function doLoginAndSave() {
     return;
   }
 
-  saving.value = true;
+  loginLoading.value = true;
   try {
     const data = await sharePageLogin(email, loginForm.password);
     if (!data?.token) {
@@ -289,26 +438,36 @@ async function doLoginAndSave() {
     } catch (e) {
       currentUser.value = { email };
     }
-    await doSave();
+    loadFolders();
   } catch (e) {
     loginError.value = e?.message || t('shareLoginFail');
   } finally {
-    saving.value = false;
+    loginLoading.value = false;
   }
 }
 
 async function doSave() {
   if (saving.value) return;
+  if (isMultiple.value && !selectedIds.value.length) return;
   saving.value = true;
   try {
-    const saved = await driveSaveShare(code, 0);
-    savedInfo.value = saved;
-    ElMessage({ message: t('saveSuccessTitle'), type: 'success', plain: true });
+    const res = await driveSaveShare(
+        code,
+        targetFolderId.value || 0,
+        isMultiple.value ? selectedIds.value : undefined
+    );
+    saveResult.value = res;
+    const count = res?.saved?.length || 0;
+    ElMessage({
+      message: t('savedCountTitle', { count }),
+      type: res?.failed?.length ? 'warning' : 'success',
+      plain: true
+    });
   } catch (e) {
     if (e?.code === 401) {
       localStorage.removeItem('token');
       currentUser.value = null;
-      savedInfo.value = null;
+      saveResult.value = null;
       loginError.value = t('shareLoginFail');
       ElMessage({ message: loginError.value, type: 'warning', plain: true });
     } else {
@@ -322,7 +481,9 @@ async function doSave() {
 function switchAccount() {
   localStorage.removeItem('token');
   currentUser.value = null;
-  savedInfo.value = null;
+  saveResult.value = null;
+  folderList.value = [];
+  targetFolderId.value = 0;
   loginForm.password = '';
   loginError.value = '';
 }
@@ -385,7 +546,7 @@ onMounted(async () => {
 
 .share-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   padding: 32px 34px 28px;
   border-radius: 16px;
   background: var(--glass);
@@ -446,11 +607,81 @@ onMounted(async () => {
   margin-bottom: 22px;
 }
 
+.multi-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--base-fill);
+  overflow: hidden;
+  margin-bottom: 18px;
+
+  .multi-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+
+    .sel-count {
+      font-size: 12px;
+      color: var(--dim);
+    }
+  }
+
+  .multi-list {
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  .multi-row {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--light-border);
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    .row-icon {
+      color: var(--el-color-primary);
+      flex-shrink: 0;
+      margin-right: 8px;
+    }
+
+    .row-main {
+      flex: 1;
+      min-width: 0;
+      margin-right: 8px;
+
+      .row-name {
+        font-size: 13px;
+        color: var(--alice);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .row-size {
+        font-size: 11px;
+        color: var(--dim);
+        margin-top: 2px;
+      }
+    }
+  }
+}
+
+.multi-dl-tip {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--dim);
+  text-align: center;
+}
+
 .meta-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 
   .meta-item {
     display: flex;
@@ -532,7 +763,14 @@ onMounted(async () => {
     font-size: 12px;
     color: var(--dim);
     line-height: 1.6;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
+  }
+
+  .folder-label {
+    font-size: 13px;
+    font-weight: bold;
+    color: var(--alice);
+    margin-bottom: 8px;
   }
 
   .login-user-row {
@@ -540,7 +778,7 @@ onMounted(async () => {
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 12px;
     padding: 8px 12px;
     border-radius: 8px;
     background: var(--base-fill);
@@ -616,8 +854,15 @@ onMounted(async () => {
     text-align: center;
     font-size: 13px;
     color: var(--el-text-color-primary);
-    margin: 10px 0 16px;
-    word-break: break-all;
+    margin: 10px 0 14px;
+    word-break: break-word;
+  }
+
+  .partial-fail {
+    text-align: center;
+    font-size: 12px;
+    color: var(--el-color-warning);
+    margin-bottom: 14px;
   }
 
   .save-btn-row {

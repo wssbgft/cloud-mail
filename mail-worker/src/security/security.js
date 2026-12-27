@@ -87,8 +87,8 @@ const premKey = {
 	'reg-key:add': ['/regKey/add'],
 	'reg-key:query': ['/regKey/list','/regKey/history'],
 	'reg-key:delete': ['/regKey/delete','/regKey/clearNotUse'],
-	'drive:query': ['/drive/list', '/drive/download', '/drive/share', '/drive/save-share'],
-	'drive:upload': ['/drive/upload', '/drive/mkdir', '/drive/rename', '/drive/share', '/drive/save-share'],
+	'drive:query': ['/drive/list', '/drive/download', '/drive/folders', '/drive/share', '/drive/save-share'],
+	'drive:upload': ['/drive/upload', '/drive/mkdir', '/drive/rename', '/drive/folders', '/drive/share', '/drive/save-share'],
 	'drive:delete': ['/drive/delete'],
 };
 

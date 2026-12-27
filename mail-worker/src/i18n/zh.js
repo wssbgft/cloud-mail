@@ -113,7 +113,8 @@ const zh = {
 	driveFileTooLarge: '文件过大，当前存储模式下单文件不能超过 {{size}}MB',
 	driveFileMissing: '文件存储内容已不存在',
 	driveDeleteTooMany: '单次最多删除 {{count}} 个项目（含文件夹内文件），请分批删除',
-	shareNotFound: '分享链接不存在或文件已被删除'
+	shareNotFound: '分享链接不存在或文件已被删除',
+	shareTooMany: '单次最多分享 {{count}} 个文件'
 }
 
 export default zh

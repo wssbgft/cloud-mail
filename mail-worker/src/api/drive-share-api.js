@@ -16,5 +16,5 @@ app.get('/drive-share/info', async (c) => {
 
 app.get('/drive-share/download', async (c) => {
 	const inline = c.req.query('inline') === '1';
-	return await driveShareService.download(c, c.req.query('code'), inline);
+	return await driveShareService.download(c, c.req.query('code'), inline, c.req.query('id'));
 });

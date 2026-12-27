@@ -64,8 +64,9 @@ export function saveBlobAsFile(blob, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function driveCreateShare(id) {
-    return http.post('/drive/share', { id }, { noMsg: true });
+export function driveCreateShare(idOrIds) {
+    const body = Array.isArray(idOrIds) ? { ids: idOrIds } : { id: idOrIds };
+    return http.post('/drive/share', body, { noMsg: true });
 }
 
 export async function driveShareInfo(code) {
@@ -81,13 +82,20 @@ export async function driveShareInfo(code) {
     return data.data;
 }
 
-export function driveShareDownloadUrl(code, inline = false) {
+export function driveShareDownloadUrl(code, inline = false, driveId) {
     const baseURL = import.meta.env.VITE_BASE_URL || '';
-    return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}`;
+    const extraId = driveId !== undefined && driveId !== null ? `&id=${encodeURIComponent(driveId)}` : '';
+    return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}${extraId}`;
 }
 
-export function driveSaveShare(code, parentId = 0) {
-    return http.post('/drive/save-share', { code, parentId }, { noMsg: true });
+export function driveSaveShare(code, parentId = 0, driveIds) {
+    const body = { code, parentId };
+    if (Array.isArray(driveIds) && driveIds.length) body.driveIds = driveIds;
+    return http.post('/drive/save-share', body, { noMsg: true });
+}
+
+export function driveFolderList() {
+    return http.get('/drive/folders', { noMsg: true });
 }
 
 export function sharePageLogin(email, password) {

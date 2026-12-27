@@ -10,6 +10,10 @@
           <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFile') }}
         </el-button>
+        <el-button v-if="selectedFileIds.length > 0" type="primary" plain :loading="batchSharing" @click="shareSelectedFiles">
+          <Icon icon="iconoir:share-ios" width="15" height="15" style="margin-right: 4px" />
+          {{ $t('share') }} ({{ selectedFileIds.length }})
+        </el-button>
         <el-button v-if="selectedIds.length > 0" v-perm="'drive:delete'" type="danger" plain @click="deleteSelected">
           {{ $t('delete') }} ({{ selectedIds.length }})
         </el-button>
@@ -469,20 +473,40 @@ async function copyText(text) {
   return ok;
 }
 
+const selectedFileIds = computed(() => list.value.filter(r => selectedIds.value.includes(r.driveId) && !r.isFolder).map(r => r.driveId));
+const batchSharing = ref(false);
+
+async function doCreateAndCopyShare(payload) {
+  const data = await driveCreateShare(payload);
+  const code = data?.code;
+  if (!code) throw new Error(t('shareFail'));
+  const url = `${window.location.origin}/share/${code}`;
+  const copied = await copyText(url);
+  if (copied) {
+    ElMessage({ message: t('shareLinkCopied'), type: 'success', plain: true });
+  } else {
+    ElMessageBox.alert(url, t('share'), { confirmButtonText: 'OK' });
+  }
+}
+
+async function shareSelectedFiles() {
+  if (batchSharing.value || !selectedFileIds.value.length) return;
+  batchSharing.value = true;
+  try {
+    await doCreateAndCopyShare(selectedFileIds.value);
+  } catch (e) {
+    const msg = e?.response?.data?.message || e?.message || t('shareFail');
+    ElMessage.error(msg);
+  } finally {
+    batchSharing.value = false;
+  }
+}
+
 async function shareItem(row) {
   if (sharingIds.value.includes(row.driveId)) return;
   sharingIds.value.push(row.driveId);
   try {
-    const data = await driveCreateShare(row.driveId);
-    const code = data?.code;
-    if (!code) throw new Error(t('shareFail'));
-    const url = `${window.location.origin}/share/${code}`;
-    const copied = await copyText(url);
-    if (copied) {
-      ElMessage({ message: t('shareLinkCopied'), type: 'success', plain: true });
-    } else {
-      ElMessageBox.alert(url, t('share'), { confirmButtonText: 'OK' });
-    }
+    await doCreateAndCopyShare(row.driveId);
   } catch (e) {
     const msg = e?.response?.data?.message || e?.message || t('shareFail');
     ElMessage.error(msg);

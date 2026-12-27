@@ -4,6 +4,11 @@ import driveShareService from '../service/drive-share-service';
 import userContext from '../security/user-context';
 import result from '../model/result';
 
+app.get('/drive/folders', async (c) => {
+	const data = await driveService.listFolders(c, userContext.getUserId(c));
+	return c.json(result.ok(data));
+});
+
 app.get('/drive/list', async (c) => {
 	const data = await driveService.list(c, c.req.query(), userContext.getUserId(c));
 	return c.json(result.ok(data));
@@ -41,6 +46,6 @@ app.delete('/drive/delete', async (c) => {
 
 app.post('/drive/save-share', async (c) => {
 	const body = await c.req.json();
-	const data = await driveShareService.saveToDrive(c, body.code, body.parentId, userContext.getUserId(c));
+	const data = await driveShareService.saveToDrive(c, body, userContext.getUserId(c));
 	return c.json(result.ok(data));
 });

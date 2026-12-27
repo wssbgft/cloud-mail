@@ -124,6 +124,18 @@ const driveService = {
 		};
 	},
 
+	async listFolders(c, userId) {
+		return await orm(c).select({
+			driveId: drive.driveId,
+			name: drive.name,
+			parentId: drive.parentId
+		}).from(drive)
+			.where(and(eq(drive.userId, userId), eq(drive.isFolder, 1)))
+			.orderBy(asc(drive.name))
+			.limit(2000)
+			.all();
+	},
+
 	async mkdir(c, params, userId) {
 		const name = this.validateName(params.name);
 		const parentId = await this.checkParent(c, userId, params.parentId);
@@ -281,6 +293,8 @@ const driveService = {
 			await orm(c).delete(drive).where(
 				and(eq(drive.userId, userId), inArray(drive.driveId, slice))
 			).run();
+			await c.env.db.prepare(`DELETE FROM drive_share_item WHERE drive_id IN (${slice.map(() => '?').join(',')})`)
+				.bind(...slice).run().catch(() => {});
 			await c.env.db.prepare(`DELETE FROM drive_share WHERE drive_id IN (${slice.map(() => '?').join(',')})`)
 				.bind(...slice).run();
 		}
