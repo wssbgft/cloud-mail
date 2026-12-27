@@ -9,28 +9,28 @@ export function getIconByName(filename) {
         color: '#FBBD08',
     };
     if (['png', 'jpg', 'jpeg','gif','webp','jfif'].includes(extName)) return {
-        icon: 'fluent-color:image-24',
+        icon: 'mc:picture',
         width: '24px',
         height: '24px',
-        color: ''
+        color: 'var(--el-color-primary)'
     };
     if (['mp4', 'avi', 'mkv', 'mov', 'wmv', 'flv'].includes(extName)) return {
         icon: 'fluent:video-clip-20-filled',
         width: '24px',
         height: '24px',
-        color: '#658bff'
+        color: 'var(--el-color-primary)'
     };
     if (['txt','md','ini','conf'].includes(extName)) return {
-        icon: 'fluent-color:document-48',
+        icon: 'ep:document',
         width: '24px',
         height: '24px',
-        color: ''
+        color: 'var(--el-color-primary)'
     };
     if (['doc', 'docx'].includes(extName)) return {
-        icon: 'vscode-icons:file-type-word',
+        icon: 'ep:document',
         width: '23px',
         height: '23px',
-        color: ''
+        color: 'var(--el-color-primary)'
     };
     if (['xls', 'csv', 'xlsx'].includes(extName)) return {
         icon: 'vscode-icons:file-type-excel',
@@ -60,7 +60,7 @@ export function getIconByName(filename) {
         icon: "solar:paperclip-rounded-2-bold",
         width: '24px',
         height: '24px',
-        color: '#1CBBF0'
+        color: 'var(--el-color-primary)'
     };
 
 }

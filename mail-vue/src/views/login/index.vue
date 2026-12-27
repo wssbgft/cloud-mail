@@ -728,7 +728,7 @@ function submitRegister() {
 
 
 #login-box {
-  background: linear-gradient(to bottom, #2980b9, #6dd5fa, #fff);
+  background: var(--bg-base);
   font: 100% Arial, sans-serif;
   height: 100%;
   margin: 0;

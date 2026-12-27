@@ -707,3 +707,21 @@ addCollection({
     }
 })
 
+
+// 本地单色补充图标（使用 currentColor，跟随主题色变化）
+addCollection({
+    "prefix": "mc",
+    "width": 24,
+    "height": 24,
+    "icons": {
+        "folder": {
+            "body": "<path fill=\"currentColor\" d=\"M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z\"/>"
+        },
+        "copy": {
+            "body": "<path fill=\"currentColor\" d=\"M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z\"/>"
+        },
+        "picture": {
+            "body": "<path fill=\"currentColor\" d=\"M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3l3.5-4.5l4.5 6H5l3.5-4.5z\"/>"
+        }
+    }
+});

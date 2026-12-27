@@ -98,8 +98,9 @@ const route = useRoute();
   align-items: center;
   justify-content: center;
   gap: 5px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #1890ff, #3a80dd);
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--pill-a), var(--pill-b));
+  box-shadow: 0 0 16px rgba(var(--creeper-rgb), .28);
   transition: all 0.3s ease;
   max-width: 240px;
   padding: 0 10px;
@@ -120,7 +121,7 @@ const route = useRoute();
     position: absolute;
     font-size: 12px;
     right: 8px;
-    color: #ffffff;
+    color: var(--on-accent);
   }
 
 }

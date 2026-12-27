@@ -361,7 +361,7 @@
                   <el-button @click="jump('https://github.com/maillab/cloud-mail/releases')">
                     {{ currentVersion }}
                     <template #icon>
-                      <Icon icon="qlementine-icons:version-control-16" style="font-size: 20px" color="#1890FF"/>
+                      <Icon icon="qlementine-icons:version-control-16" style="font-size: 20px" color="var(--el-color-primary)"/>
                     </template>
                   </el-button>
                 </el-badge>
@@ -378,7 +378,7 @@
                   <el-button @click="jump('https://t.me/cloud_mail_tg')">
                     Telegram
                     <template #icon>
-                      <Icon icon="logos:telegram" width="30" height="30"/>
+                      <Icon icon="cil:send" width="22" height="22" color="var(--el-color-primary)"/>
                     </template>
                   </el-button>
                 </div>
@@ -397,7 +397,7 @@
                 <el-button @click="jump('https://doc.skymail.ink')">
                   {{ t('document') }}
                   <template #icon>
-                    <Icon color="#79D6B5" icon="fluent-color:document-32" width="18" height="18"/>
+                    <Icon color="var(--el-color-primary)" icon="ep:document" width="20" height="20"/>
                   </template>
                 </el-button>
               </div>
