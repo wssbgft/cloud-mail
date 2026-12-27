@@ -65,6 +65,15 @@ const routes = [
         component: () => import('@/views/test/index.vue')
     },
     {
+        path: '/share/:code',
+        name: 'share',
+        component: () => import('@/views/share/index.vue'),
+        meta: {
+            title: 'share',
+            public: true
+        }
+    },
+    {
         path: '/:pathMatch(.*)*',
         name: '404',
         component: () => import('@/views/404/index.vue')
@@ -98,7 +107,7 @@ router.beforeEach((to, from, next) => {
 
     const token = localStorage.getItem('token')
 
-    if (!token && to.name !== 'login') {
+    if (!token && !to.meta.public && to.name !== 'login') {
         return next({name: 'login'})
     }
 

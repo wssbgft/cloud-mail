@@ -90,7 +90,7 @@
             {{ formatTime(row.createTime) }}
           </template>
         </el-table-column>
-        <el-table-column :label="$t('actions')" :width="isMobile ? 150 : 230" fixed="right">
+        <el-table-column :label="$t('actions')" :width="isMobile ? 215 : 305" fixed="right">
           <template #default="{ row }">
             <template v-if="!row.isFolder">
               <el-button v-if="canPreview(row)" link type="primary" size="small" @click.stop="preview(row)">
@@ -98,6 +98,15 @@
               </el-button>
               <el-button link type="primary" size="small" @click.stop="download(row)">
                 {{ $t('download') }}
+              </el-button>
+              <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  :loading="sharingIds.includes(row.driveId)"
+                  @click.stop="shareItem(row)"
+              >
+                {{ $t('share') }}
               </el-button>
             </template>
             <el-button v-perm="'drive:upload'" link type="primary" size="small" @click.stop="openRename(row)">
@@ -152,7 +161,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import dayjs from 'dayjs';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { driveList, driveMkdir, driveRename, driveUpload, driveDelete, driveFetchBlob, saveBlobAsFile } from '@/request/drive.js';
+import { driveList, driveMkdir, driveRename, driveUpload, driveDelete, driveFetchBlob, saveBlobAsFile, driveCreateShare } from '@/request/drive.js';
 import { hasPerm } from '@/perm/perm.js';
 
 const { t } = useI18n();
@@ -428,6 +437,57 @@ async function removeItems(rows) {
     await loadList();
   } catch (e) {
     // 拦截器已提示
+  }
+}
+
+const sharingIds = ref([]);
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {
+      // fall through to legacy copy
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch (e) {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+async function shareItem(row) {
+  if (sharingIds.value.includes(row.driveId)) return;
+  sharingIds.value.push(row.driveId);
+  try {
+    const data = await driveCreateShare(row.driveId);
+    const code = data?.code;
+    if (!code) throw new Error(t('shareFail'));
+    const url = `${window.location.origin}/share/${code}`;
+    const copied = await copyText(url);
+    if (copied) {
+      ElMessage({ message: t('shareLinkCopied'), type: 'success', plain: true });
+    } else {
+      ElMessageBox.alert(url, t('share'), { confirmButtonText: 'OK' });
+    }
+  } catch (e) {
+    const msg = e?.response?.data?.message || e?.message || t('shareFail');
+    ElMessage.error(msg);
+  } finally {
+    sharingIds.value = sharingIds.value.filter(id => id !== row.driveId);
   }
 }
 

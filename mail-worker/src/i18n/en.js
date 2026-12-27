@@ -112,7 +112,8 @@ const en = {
 	driveFileRequired: 'Please select a file or item',
 	driveFileTooLarge: 'File is too large. Max {{size}}MB per file in current storage mode',
 	driveFileMissing: 'File content is missing from storage',
-	driveDeleteTooMany: 'Too many items to delete at once (max {{count}} including folder contents). Please delete in batches'
+	driveDeleteTooMany: 'Too many items to delete at once (max {{count}} including folder contents). Please delete in batches',
+	shareNotFound: 'Share link does not exist or the file has been deleted'
 };
 
 export default en;

@@ -351,6 +351,17 @@ const zh = {
     deleteDriveConfirm: '确定删除选中的项目吗？文件夹内的文件也会一并删除。',
     storageKvTip: '当前未绑定 R2/S3，文件存储在 Cloudflare KV（单文件上限 20MB）',
     storageR2Tip: '文件存储在 Cloudflare R2',
-    storageS3Tip: '文件存储在 S3 对象存储'
+    storageS3Tip: '文件存储在 S3 对象存储',
+    share: '分享',
+    shareLinkCopied: '已复制分享链接',
+    shareFail: '创建分享链接失败',
+    shareFileTitle: '文件分享',
+    downloadFile: '下载文件',
+    shareNotFoundTip: '分享链接无效，或文件已被分享者删除',
+    backToHome: '返回首页',
+    downloadCountLabel: '下载次数',
+    shareLoading: '正在获取分享信息...',
+    copyLink: '复制链接',
+    linkCopied: '链接已复制'
 }
 export default zh

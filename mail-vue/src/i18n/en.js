@@ -351,7 +351,18 @@ const en = {
     deleteDriveConfirm: 'Delete selected items? Files inside folders will also be deleted.',
     storageKvTip: 'R2/S3 not configured. Files are stored in Cloudflare KV (max 20MB per file).',
     storageR2Tip: 'Files are stored in Cloudflare R2',
-    storageS3Tip: 'Files are stored in S3 object storage'
+    storageS3Tip: 'Files are stored in S3 object storage',
+    share: 'Share',
+    shareLinkCopied: 'Share link copied',
+    shareFail: 'Failed to create share link',
+    shareFileTitle: 'Shared File',
+    downloadFile: 'Download File',
+    shareNotFoundTip: 'This share link is invalid or the file has been removed by its owner.',
+    backToHome: 'Back to home',
+    downloadCountLabel: 'Downloads',
+    shareLoading: 'Loading share info...',
+    copyLink: 'Copy Link',
+    linkCopied: 'Link copied'
 }
 
 export default en

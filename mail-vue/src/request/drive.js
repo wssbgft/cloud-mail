@@ -63,3 +63,25 @@ export function saveBlobAsFile(blob, filename) {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+
+export function driveCreateShare(id) {
+    return http.post('/drive/share', { id }, { noMsg: true });
+}
+
+export async function driveShareInfo(code) {
+    const baseURL = import.meta.env.VITE_BASE_URL || '';
+    const resp = await fetch(`${baseURL}/drive-share/info?code=${encodeURIComponent(code)}`, {
+        method: 'GET',
+        headers: { 'accept-language': useSettingStore().lang || 'zh' }
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || data.code !== 200 || !data.data) {
+        throw new Error(data?.message || 'Share not found');
+    }
+    return data.data;
+}
+
+export function driveShareDownloadUrl(code, inline = false) {
+    const baseURL = import.meta.env.VITE_BASE_URL || '';
+    return `${baseURL}/drive-share/download?code=${encodeURIComponent(code)}${inline ? '&inline=1' : ''}`;
+}

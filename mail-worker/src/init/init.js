@@ -29,8 +29,27 @@ const dbInit = {
 		await this.v2_8DB(c);
 		await this.v2_9DB(c);
 		await this.v2_10DB(c);
+		await this.v2_11DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_11DB(c) {
+		try {
+			await c.env.db.prepare(`
+				CREATE TABLE IF NOT EXISTS drive_share (
+					share_id INTEGER PRIMARY KEY AUTOINCREMENT,
+					code TEXT NOT NULL UNIQUE,
+					drive_id INTEGER NOT NULL,
+					user_id INTEGER NOT NULL,
+					download_count INTEGER NOT NULL DEFAULT 0,
+					create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+				)
+			`).run();
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_drive_share_drive_id ON drive_share (drive_id)`).run();
+		} catch (e) {
+			console.warn(`创建云盘分享表失败：${e.message}`);
+		}
 	},
 
 	async v2_10DB(c) {

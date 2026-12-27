@@ -18,7 +18,8 @@ const exclude = [
 	'/public/genToken',
 	'/telegram',
 	'/test',
-	'/oauth'
+	'/oauth',
+	'/drive-share'
 ];
 
 const requirePerms = [
@@ -86,8 +87,8 @@ const premKey = {
 	'reg-key:add': ['/regKey/add'],
 	'reg-key:query': ['/regKey/list','/regKey/history'],
 	'reg-key:delete': ['/regKey/delete','/regKey/clearNotUse'],
-	'drive:query': ['/drive/list', '/drive/download'],
-	'drive:upload': ['/drive/upload', '/drive/mkdir', '/drive/rename'],
+	'drive:query': ['/drive/list', '/drive/download', '/drive/share'],
+	'drive:upload': ['/drive/upload', '/drive/mkdir', '/drive/rename', '/drive/share'],
 	'drive:delete': ['/drive/delete'],
 };
 

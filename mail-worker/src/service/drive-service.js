@@ -277,9 +277,12 @@ const driveService = {
 
 		const allIds = all.map(i => i.driveId);
 		for (let i = 0; i < allIds.length; i += 50) {
+			const slice = allIds.slice(i, i + 50);
 			await orm(c).delete(drive).where(
-				and(eq(drive.userId, userId), inArray(drive.driveId, allIds.slice(i, i + 50)))
+				and(eq(drive.userId, userId), inArray(drive.driveId, slice))
 			).run();
+			await c.env.db.prepare(`DELETE FROM drive_share WHERE drive_id IN (${slice.map(() => '?').join(',')})`)
+				.bind(...slice).run();
 		}
 
 		const freedSize = all.filter(i => i.isFolder === 0).reduce((sum, i) => sum + (i.size || 0), 0);
