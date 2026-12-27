@@ -2,11 +2,11 @@
   <div class="drive-page">
     <div class="toolbar">
       <div class="toolbar-left">
-        <el-button v-perm="'drive:upload'" type="primary" @click="openMkdir">
+        <el-button v-perm="'drive:upload'" type="primary" plain @click="openMkdir">
           <Icon icon="fluent:folder-add-20-regular" width="16" height="16" style="margin-right: 5px" />
           {{ $t('newFolder') }}
         </el-button>
-        <el-button v-perm="'drive:upload'" type="success" :disabled="uploadQueue.length > 0" @click="triggerUpload">
+        <el-button v-perm="'drive:upload'" type="primary" :disabled="uploadQueue.length > 0" @click="triggerUpload">
           <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFile') }}
         </el-button>
@@ -214,7 +214,7 @@ function formatTime(time) {
 }
 
 function iconOf(row) {
-  if (row.isFolder) return 'fluent:folder-24-filled';
+  if (row.isFolder) return 'mc:folder';
   const type = row.mimeType || '';
   const name = (row.name || '').toLowerCase();
   if (type.startsWith('image/')) return 'mdi:file-image-outline';
@@ -612,7 +612,7 @@ onUnmounted(clearPreviewUrls);
   }
 
   .folder-color {
-    color: #e6a23c;
+    color: var(--lime);
   }
 
   .file-name {

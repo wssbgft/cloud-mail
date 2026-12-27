@@ -10,11 +10,10 @@
       </div>
     </div>
     <div class="toolbar">
-      <div v-if="uiStore.dark" class="sun-icon icon-item" @click="openDark($event)" title="切换到苦力怕绿主题">
-        <span class="theme-emoji">🟩</span>
-      </div>
-      <div v-else class="dark-icon icon-item" @click="openDark($event)" title="切换到末影人紫主题">
-        <span class="theme-emoji">🟪</span>
+      <div class="theme-switch icon-item" @click="openDark($event)" :title="uiStore.dark ? '切换到苦力怕绿主题' : '切换到末影人紫主题'">
+        <svg class="theme-pixel-icon" viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="currentColor" d="M0 0h10v1H0zM0 9h10v1H0zM0 0h1v10H0zM9 0h1v10H9zM2 3h2v2H2zM6 3h2v2H6zM4 5h2v2H4zM3 6h1v2H3zM6 6h1v2H6zM4 7h2v1H4z"/>
+        </svg>
       </div>
       <div class="notice icon-item" @click="openNotice">
         <Icon icon="streamline-plump:announcement-megaphone"/>
@@ -446,14 +445,14 @@ function formatName(email) {
     font-size: 24px;
   }
 
-  .theme-emoji {
-    font-size: 20px;
-    line-height: 1;
-    filter: drop-shadow(0 0 6px rgba(var(--lime-rgb), .55));
+  .theme-pixel-icon {
+    display: block;
+    color: var(--lime);
+    filter: drop-shadow(0 0 8px rgba(var(--lime-rgb), .45));
     transition: transform .25s cubic-bezier(.2,.8,.2,1);
   }
-  .icon-item:hover .theme-emoji {
-    transform: scale(1.15) rotate(-4deg);
+  .icon-item:hover .theme-pixel-icon {
+    transform: scale(1.15);
   }
 
   .avatar {

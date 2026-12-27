@@ -13,7 +13,7 @@
           </div>
           <div class="opt">
             <div class="send-email" @click.stop>
-              <Icon @click="setAllReceive(item)" v-if="!item.allReceive" icon="eva:email-fill" width="22" height="22" color="#fccb1a"/>
+              <Icon @click="setAllReceive(item)" v-if="!item.allReceive" icon="eva:email-fill" width="22" height="22" color="var(--lime)"/>
               <Icon @click="setAllReceive(item)" v-else icon="mc:folder" width="22" height="22" color="var(--el-color-primary)" />
             </div>
             <div class="settings" @click.stop>
