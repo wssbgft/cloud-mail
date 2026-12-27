@@ -5,7 +5,7 @@ import result from '../model/result';
 
 app.post('/drive/share', async (c) => {
 	const body = await c.req.json();
-	const data = await driveShareService.create(c, body.id, userContext.getUserId(c));
+	const data = await driveShareService.create(c, body, userContext.getUserId(c));
 	return c.json(result.ok(data));
 });
 
