@@ -362,7 +362,7 @@ async function sendEmail() {
     ElNotification({
       title: t('sendSuccessMsg'),
       type: "success",
-      message: h('span', {style: 'color: teal'}, email.subject),
+      message: h('span', {style: 'color: var(--el-text-color-regular);'}, email.subject),
       position: 'bottom-right'
     })
 
@@ -383,7 +383,7 @@ async function sendEmail() {
     ElNotification({
       title: t('sendFailMsg'),
       type: e.code === 403 ? 'warning' : 'error',
-      message: h('span', {style: 'color: teal'}, e.message),
+      message: h('span', {style: 'color: var(--el-text-color-regular);'}, e.message),
       position: 'bottom-right'
     })
     if (e.code === 401) {

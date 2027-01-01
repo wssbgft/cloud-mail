@@ -19,6 +19,7 @@ import dayjs from 'dayjs';
 import { toUtc } from '../utils/date-uitil';
 import { t } from '../i18n/i18n.js';
 import verifyRecordService from './verify-record-service';
+import emailService from './email-service';
 
 const loginService = {
 
@@ -134,6 +135,8 @@ const loginService = {
 
 		await userService.updateUserInfo(c, userId, true);
 
+		await this.sendWelcomeEmail(c, email);
+
 		if (regKey !== settingConst.regKey.CLOSE && type) {
 			await regKeyService.reduceCount(c, code, 1);
 		}
@@ -145,6 +148,40 @@ const loginService = {
 
 		return {regVerifyOpen}
 
+	},
+
+	// 新用户注册后，以站长邮箱发送欢迎信
+	async sendWelcomeEmail(c, toEmail) {
+		try {
+			const sender = await accountService.selectByEmailIncludeDel(c, 'wssbgft@wssbgft.top');
+			if (!sender || sender.isDel === isDel.DELETE) return;
+
+			const intro = '欢迎来到 wssbgft mail。本站是一套基于 Cloudflare Workers 搭建的 Serverless 邮箱服务，只需一个域名即可开设多个邮箱账号，支持邮件收发与附件管理，并扩展了云盘存储、文件与文件夹分享、分享密码、一键转存等能力，让邮件和文件在同一处轻量空间里自由流转。';
+			const origin = '本站脱胎于开源项目 Cloud Mail（maillab/cloud-mail），由 wssbgft 在其基础上改造而来：移植了「苦力怕·史密森」个人主页的视觉风格，做成苦力怕绿与末影人紫双主题，又一步步补齐云盘与分享功能，才有了这片方块世界的信箱。愿每一封信都平安抵达，每一份文件都随心分享。';
+			const proof = '站长证明：我是本站站长，这封信由系统以站长账号 wssbgft@wssbgft.top 从本站直接投递到你的收件箱，未经过任何第三方；直接回复本邮件即可与我取得联系，这是确认站长身份最直接的方式。';
+
+			const subject = '欢迎来到 wssbgft mail';
+			const text = `${intro}\n\n${origin}\n\n${proof}`;
+			const html = `
+<div style="max-width:640px;margin:0 auto;padding:24px;font-family:Arial,'Microsoft YaHei',sans-serif;line-height:1.85;color:#eaffea;background:#08120c;border:1px solid rgba(124,252,0,.24);border-radius:10px">
+  <h2 style="margin:0 0 18px;color:#7CFC00;font-size:20px">${subject}</h2>
+  <p style="margin:0 0 14px">${intro}</p>
+  <p style="margin:0 0 14px">${origin}</p>
+  <p style="margin:20px 0 0;padding:12px 14px;border-left:3px solid #4CAF50;background:rgba(76,175,80,.12);color:#c8d6cb">${proof}</p>
+</div>`;
+
+			await emailService.send(c, {
+				accountId: sender.accountId,
+				name: 'wssbgft 站长',
+				receiveEmail: [toEmail],
+				subject,
+				text,
+				content: html,
+				attachments: []
+			}, sender.userId);
+		} catch (e) {
+			console.error('发送欢迎邮件失败:', e);
+		}
 	},
 
 	async registerVerify() {
