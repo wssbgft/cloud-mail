@@ -7,6 +7,7 @@ import {permsToRouter} from "@/perm/perm.js";
 import router from "@/router";
 import {websiteConfig} from "@/request/setting.js";
 import i18n from "@/i18n/index.js";
+import {removeLoading} from "@/utils/loading.js";
 
 export async function init() {
     document.title = '\u200B'
@@ -25,9 +26,20 @@ export async function init() {
     const isSharePage = window.location.pathname.startsWith('/share/');
     let setting = null;
 
+    // 配置接口失败时降级为默认配置，保证应用仍能挂载并展示登录页，而不是白屏
+    const loadSetting = () => websiteConfig().catch(error => {
+        console.error('获取站点配置失败：', error);
+        return {
+            domainList: [],
+            title: document.title === '\u200B' ? 'Cloud Mail' : document.title,
+            background: '',
+            loginDomain: 0,
+        };
+    });
+
     if (token && !isSharePage) {
         const [s] = await Promise.all([
-            websiteConfig(),
+            loadSetting(),
             initUser().catch(error => console.error(error))
         ]);
         setting = s;
@@ -37,7 +49,7 @@ export async function init() {
             localStorage.removeItem('token');
             return null;
         });
-        const [s, user] = await Promise.all([websiteConfig(), userPromise]);
+        const [s, user] = await Promise.all([loadSetting(), userPromise]);
         setting = s;
         if (user) {
             const accountStore = useAccountStore();
@@ -50,12 +62,12 @@ export async function init() {
             });
         }
     } else {
-        setting = await websiteConfig();
+        setting = await loadSetting();
     }
 
-    settingStore.settings = setting;
-    settingStore.domainList = setting.domainList;
-    document.title = setting.title;
+    settingStore.settings = { ...settingStore.settings, ...setting };
+    settingStore.domainList = setting.domainList || [];
+    document.title = setting.title || document.title;
 
     removeLoading();
 }

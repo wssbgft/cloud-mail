@@ -13,7 +13,8 @@ import perm from "@/perm/perm.js";
 const pinia = createPinia().use(piniaPersistedState)
 import i18n from "@/i18n/index.js";
 const app = createApp(App).use(pinia)
-await init()
+// 初始化失败时也要保证应用挂载，避免整页停在 loading 遮罩上
+await init().catch(error => console.error('初始化失败：', error))
 watch(() => useAccountStore().currentAccountId, () => useEmailStore().clearDetails(), {flush: 'sync'})
 app.use(router).use(i18n).directive('perm',perm)
 app.config.devtools = true;

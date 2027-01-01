@@ -5,6 +5,7 @@ import {useSettingStore} from "@/store/setting.js";
 import {cvtR2Url} from "@/utils/convert.js";
 
 import {useEmailStore} from '@/store/email.js'
+import {removeLoading} from '@/utils/loading.js'
 
 const routes = [
     {
@@ -222,14 +223,5 @@ router.afterEach((to) => {
 
     first = false
 })
-
-function removeLoading() {
-    const doc = document.getElementById('loading-first');
-    if (!doc) {
-        return;
-    }
-
-    doc.remove()
-}
 
 export default router
