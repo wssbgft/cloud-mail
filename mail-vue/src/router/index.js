@@ -101,6 +101,15 @@ const routes = [
         component: () => import('@/views/login/index.vue')
     },
     {
+        path: '/download',
+        name: 'download',
+        component: () => import('@/views/download/index.vue'),
+        meta: {
+            title: 'download',
+            public: true
+        }
+    },
+    {
         path: '/test',
         name: 'test',
         component: () => import('@/views/test/index.vue')

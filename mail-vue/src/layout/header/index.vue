@@ -3,6 +3,12 @@
     <div class="header-btn">
       <hanburger @click="changeAside"></hanburger>
       <span class="breadcrumb-item">{{ currentFolder?.name || $t(route.meta.title) }}</span>
+      <button class="download-client" type="button" :title="$t('downloadClient')" :aria-label="$t('downloadClient')"
+              @click="router.push('/download')">
+        <svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
+          <path fill="currentColor" d="M4 1h2v3H4zM3 4h4v1H3zM2 5h6v1H2zM1 7h1v2H1zM8 7h1v2H8zM1 9h8v1H1z"/>
+        </svg>
+      </button>
     </div>
     <div class="writer-box">
       <el-button
@@ -582,6 +588,27 @@ onBeforeUnmount(() => {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.download-client {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-left: 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--el-text-color-primary);
+  cursor: pointer;
+  transition: background-color .2s, color .2s;
+
+  &:hover {
+    background: var(--search-hit-background);
+    color: var(--el-color-primary);
+  }
 }
 
 .toolbar {
