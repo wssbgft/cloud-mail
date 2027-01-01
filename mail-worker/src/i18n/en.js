@@ -115,7 +115,11 @@ const en = {
 	driveDeleteTooMany: 'Too many items to delete at once (max {{count}} including folder contents). Please delete in batches',
 	shareNotFound: 'Share link does not exist or file has been deleted',
 	shareTooMany: 'You can share up to {{count}} files at once',
-	sharePwdError: 'Invalid share password'
+	sharePwdError: 'Invalid share password',
+	contactInvalidEmail: 'Please enter a valid email address',
+	contactExists: 'This email is already in your contacts',
+	contactLimit: 'Contacts can hold up to {{count}} emails',
+	contactNotFound: 'Contact not found'
 };;
 
 export default en;

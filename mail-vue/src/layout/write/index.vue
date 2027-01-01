@@ -69,19 +69,18 @@
         </div>
       </div>
     </div>
-    <el-dialog top="10vh" v-model="showContacts" @closed="clearSelectContact" :title="t('recentContacts')">
-      <el-table ref="contactsTabRef" row-key="email" :data="contacts" style="height: 445px">
+    <el-dialog top="10vh" v-model="showContacts" @closed="clearSelectContact" :title="t('contactSelectTitle')">
+      <el-input v-model="contactKeyword" clearable :placeholder="t('contactSearchTip')" style="margin-bottom: 10px" />
+      <el-table ref="contactsTabRef" row-key="email" :data="filteredContacts" style="height: 405px">
         <el-table-column type="selection" width="32" />
+        <el-table-column property="name" :label="t('contactName')" min-width="120" show-overflow-tooltip>
+          <template #default="props">
+            <div class="email-row">{{ props.row.name || $t('recentContacts') }}</div>
+          </template>
+        </el-table-column>
         <el-table-column property="email" :label="t('emailAccount')" >
           <template #default="props">
             <div class="email-row">{{ props.row.email }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column width="55" label="" >
-          <template #default>
-            <div style="display: flex;">
-              <Icon icon="mage:user" style="color: var(--el-text-color-primary)" width="22" height="22" color="#606266" />
-            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -114,9 +113,11 @@ import dayjs from "dayjs";
 import {useI18n} from "vue-i18n";
 import router from "@/router/index.js";
 import {ElMessageBox} from "element-plus";
+import {contactList} from "@/request/contact.js";
 
 defineExpose({
   open,
+  openWithRecipients,
   openReply,
   openForward,
   openDraft
@@ -161,14 +162,48 @@ const form = reactive({
 
 const selectRecipientList = ref([])
 
-const contacts = computed(() => writerStore.sendRecipientRecord.map(item => ({email: item})))
+const savedContacts = ref([])
+const contactKeyword = ref('')
 
-function openContacts() {
+const contacts = computed(() => {
+  const map = new Map()
+  savedContacts.value.forEach(item => {
+    const key = String(item.email || '').toLowerCase()
+    if (key && !map.has(key)) map.set(key, {email: item.email, name: item.name || ''})
+  })
+  writerStore.sendRecipientRecord.forEach(email => {
+    const key = String(email || '').toLowerCase()
+    if (key && !map.has(key)) map.set(key, {email, name: ''})
+  })
+  return [...map.values()]
+})
+
+const filteredContacts = computed(() => {
+  const kw = contactKeyword.value.trim().toLowerCase()
+  if (!kw) return contacts.value
+  return contacts.value.filter(item =>
+      item.email.toLowerCase().includes(kw) || (item.name || '').toLowerCase().includes(kw)
+  )
+})
+
+async function loadSavedContacts() {
+  try {
+    const data = await contactList()
+    savedContacts.value = data.list || []
+  } catch (e) {
+    savedContacts.value = []
+  }
+}
+
+async function openContacts() {
   showContacts.value = true
+  contactKeyword.value = ''
+  await loadSavedContacts()
   nextTick(() => {
-    form.receiveEmail.forEach(item => {
-      if (writerStore.sendRecipientRecord.includes(item)) {
-        contactsTabRef.value.toggleRowSelection({email: item});
+    const emails = new Set(form.receiveEmail.map(item => String(item).toLowerCase()))
+    contacts.value.forEach(item => {
+      if (emails.has(item.email.toLowerCase())) {
+        contactsTabRef.value.toggleRowSelection(item)
       }
     })
   })
@@ -220,7 +255,12 @@ const openSelect = () => {
 
 function inputChange(value) {
 
-  selectRecipientList.value = writerStore.sendRecipientRecord.filter(item => value && !form.receiveEmail.includes(item) && item.startsWith(value)).slice(0, 10);
+  const candidates = [...new Set([
+    ...savedContacts.value.map(item => item.email),
+    ...writerStore.sendRecipientRecord
+  ])]
+  const kw = String(value || '').toLowerCase()
+  selectRecipientList.value = candidates.filter(item => kw && !form.receiveEmail.includes(item) && item.toLowerCase().includes(kw)).slice(0, 10);
 
   if (!selectStatus && selectRecipientList.value.length > 0) {
     openSelect()
@@ -517,7 +557,18 @@ function open() {
     form.name = accountStore.currentAccount.name;
   }
   show.value = true;
+  loadSavedContacts()
   editor.value.focus()
+}
+
+function openWithRecipients(emails) {
+  open()
+  const list = Array.isArray(emails) ? emails : [emails]
+  list.forEach(email => {
+    if (email && !form.receiveEmail.includes(email)) {
+      form.receiveEmail.push(email)
+    }
+  })
 }
 
 function openDraft(draft) {

@@ -22,4 +22,5 @@ import '../api/telegram-api'
 import '../api/oauth-api'
 import '../api/drive-api'
 import '../api/drive-share-api'
+import '../api/contact-api'
 export default app;

@@ -34,8 +34,25 @@ const dbInit = {
 		await this.v2_13DB(c);
 		await this.v2_14DB(c);
 		await this.v2_15DB(c);
+		await this.v2_16DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_16DB(c) {
+		try {
+			await c.env.db.prepare(`CREATE TABLE IF NOT EXISTS contact (
+				contact_id INTEGER PRIMARY KEY AUTOINCREMENT,
+				user_id INTEGER NOT NULL,
+				email TEXT NOT NULL,
+				name TEXT NOT NULL DEFAULT '',
+				create_time TEXT DEFAULT CURRENT_TIMESTAMP
+			)`).run();
+			await c.env.db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_contact_user_email ON contact (user_id, email)`).run();
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_contact_user ON contact (user_id)`).run();
+		} catch (e) {
+			console.warn(`创建通讯录表失败：${e.message}`);
+		}
 	},
 
 	async v2_15DB(c) {

@@ -406,6 +406,25 @@ const zh = {
     banReasonLabel: '封禁理由',
     noBanReason: '未填写',
     fillBanReason: '补充填写',
-    editBanReason: '修改'
+    editBanReason: '修改',
+    edit: '编辑',
+    contacts: '通讯录',
+    contactAdd: '添加联系人',
+    contactEdit: '编辑联系人',
+    contactName: '备注名',
+    contactEmail: '邮箱地址',
+    contactCreated: '添加时间',
+    contactActions: '操作',
+    contactSendMail: '发邮件',
+    contactSearchPlaceholder: '搜索邮箱或备注名',
+    contactCount: '共 {count} 位联系人',
+    contactEmpty: '通讯录还是空的，点击「添加联系人」保存常用邮箱',
+    contactNoMatch: '没有匹配的联系人',
+    contactEmailPlaceholder: '例如：name@example.com',
+    contactNamePlaceholder: '可选，例如：张三',
+    contactDeleteConfirm: '确定删除联系人「{name}」吗？',
+    contactInvalidEmailTip: '请输入正确的邮箱地址',
+    contactSelectTitle: '选择联系人',
+    contactSearchTip: '搜索通讯录或最近联系人'
 }
 export default zh

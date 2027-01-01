@@ -26,6 +26,11 @@
           <Icon icon="solar:star-line-duotone" width="20" height="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('starred')}}</span>
         </el-menu-item>
+        <el-menu-item @click="router.push({name: 'contacts'})" index="contacts"
+                      :class="route.meta.name === 'contacts' ? 'choose-item' : ''">
+          <Icon icon="iconoir:address-book" width="20" height="20" />
+          <span class="menu-name" style="margin-left: 21px">{{$t('contacts')}}</span>
+        </el-menu-item>
         <el-menu-item @click="router.push({name: 'drive'})" index="drive" v-perm="'drive:query'"
                       :class="route.meta.name === 'drive' ? 'choose-item' : ''">
           <Icon icon="mdi:cloud-outline" width="20" height="20" />

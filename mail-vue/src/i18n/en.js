@@ -406,7 +406,26 @@ const en = {
     banReasonLabel: 'Ban reason',
     noBanReason: 'Not specified',
     fillBanReason: 'Add reason',
-    editBanReason: 'Edit'
+    editBanReason: 'Edit',
+    edit: 'Edit',
+    contacts: 'Contacts',
+    contactAdd: 'Add contact',
+    contactEdit: 'Edit contact',
+    contactName: 'Name',
+    contactEmail: 'Email',
+    contactCreated: 'Added on',
+    contactActions: 'Actions',
+    contactSendMail: 'Send mail',
+    contactSearchPlaceholder: 'Search email or name',
+    contactCount: '{count} contacts',
+    contactEmpty: 'No contacts yet. Click "Add contact" to save frequently used emails',
+    contactNoMatch: 'No matching contacts',
+    contactEmailPlaceholder: 'e.g. name@example.com',
+    contactNamePlaceholder: 'Optional, e.g. Alice',
+    contactDeleteConfirm: 'Delete contact "{name}"?',
+    contactInvalidEmailTip: 'Please enter a valid email address',
+    contactSelectTitle: 'Select contacts',
+    contactSearchTip: 'Search contacts or recent recipients'
 }
 
 export default en
