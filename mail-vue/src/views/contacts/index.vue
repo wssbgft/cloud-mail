@@ -74,22 +74,31 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogShow" :title="editing ? $t('contactEdit') : $t('contactAdd')" width="460px">
-      <div class="contact-form">
-        <div class="contact-field">
-          <label class="field-label">{{ $t('contactEmail') }} <span class="required-star">*</span></label>
-          <el-input v-model="form.email" :placeholder="$t('contactEmailPlaceholder')" />
-        </div>
-        <div class="contact-field">
-          <label class="field-label">{{ $t('contactName') }}</label>
-          <el-input v-model="form.name" :placeholder="$t('contactNamePlaceholder')" />
+    <Teleport to="body">
+      <div v-if="dialogShow" class="contact-modal-mask" @click.self="dialogShow = false">
+        <div class="contact-modal">
+          <div class="contact-modal-header">
+            <span>{{ editing ? $t('contactEdit') : $t('contactAdd') }}</span>
+            <Icon icon="material-symbols-light:close-rounded" width="22" height="22"
+                  class="contact-modal-close" @click="dialogShow = false" />
+          </div>
+          <div class="contact-form">
+            <div class="contact-field">
+              <label class="field-label">{{ $t('contactEmail') }} <span class="required-star">*</span></label>
+              <el-input v-model="form.email" :placeholder="$t('contactEmailPlaceholder')" />
+            </div>
+            <div class="contact-field">
+              <label class="field-label">{{ $t('contactName') }}</label>
+              <el-input v-model="form.name" :placeholder="$t('contactNamePlaceholder')" />
+            </div>
+          </div>
+          <div class="contact-modal-footer">
+            <el-button @click="dialogShow = false">{{ $t('cancel') }}</el-button>
+            <el-button type="primary" :loading="submitting" @click="submit">{{ $t('save') }}</el-button>
+          </div>
         </div>
       </div>
-      <template #footer>
-        <el-button @click="dialogShow = false">{{ $t('cancel') }}</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">{{ $t('save') }}</el-button>
-      </template>
-    </el-dialog>
+    </Teleport>
   </div>
 </template>
 
@@ -287,6 +296,50 @@ onMounted(loadList);
     color: var(--el-color-primary);
     opacity: .65;
   }
+}
+
+.contact-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(0, 0, 0, .6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.contact-modal {
+  width: 460px;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 10px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .45);
+  padding: 18px 20px;
+  color: var(--el-text-color-primary);
+}
+
+.contact-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.contact-modal-close {
+  cursor: pointer;
+  color: var(--el-text-color-secondary);
+}
+
+.contact-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
 }
 
 .contact-form {
