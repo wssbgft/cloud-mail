@@ -3,16 +3,11 @@ import app from '../hono/hono';
 
 app.get('/oss/*', async (c) => {
 	const key = c.req.path.split('/oss/')[1];
-	const obj = await r2Service.getObj(c, key);
-	if (!obj || !obj.body) {
-		return new Response('Not Found', { status: 404 });
+	const resp = await r2Service.toObjResp(c, key);
+	if (!resp) {
+		return c.notFound();
 	}
-	return new Response(obj.body, {
-		headers: {
-			'Content-Type': obj.httpMetadata?.contentType || 'application/octet-stream',
-			'Content-Disposition': obj.httpMetadata?.contentDisposition || null
-		}
-	});
+	return resp;
 });
 
 

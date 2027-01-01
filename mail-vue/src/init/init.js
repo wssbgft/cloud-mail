@@ -1,6 +1,7 @@
 import {useUserStore} from "@/store/user.js";
 import {useSettingStore} from "@/store/setting.js";
 import {useAccountStore} from "@/store/account.js";
+import {useEmailStore} from '@/store/email.js'
 import {loginUserInfo} from "@/request/my.js";
 import {permsToRouter} from "@/perm/perm.js";
 import router from "@/router";
@@ -11,8 +12,6 @@ export async function init() {
     document.title = '\u200B'
 
     const settingStore = useSettingStore();
-    const userStore = useUserStore();
-    const accountStore = useAccountStore();
 
     const token = localStorage.getItem('token');
     if (!settingStore.lang) {
@@ -23,53 +22,57 @@ export async function init() {
 
     i18n.global.locale.value = settingStore.lang
 
+    const isSharePage = window.location.pathname.startsWith('/share/');
     let setting = null;
 
-    const isSharePage = window.location.pathname.startsWith('/share/');
-    if (token) {
-        const userPromise = loginUserInfo(isSharePage ? {noMsg: true} : undefined).catch(e => {
+    if (token && !isSharePage) {
+        const [s] = await Promise.all([
+            websiteConfig(),
+            initUser().catch(error => console.error(error))
+        ]);
+        setting = s;
+    } else if (token && isSharePage) {
+        const userPromise = loginUserInfo({ noMsg: true }).catch(e => {
             console.error(e);
-            if (isSharePage) {
-                localStorage.removeItem('token');
-            }
+            localStorage.removeItem('token');
             return null;
         });
-
         const [s, user] = await Promise.all([websiteConfig(), userPromise]);
         setting = s;
-        settingStore.settings = setting;
-        settingStore.domainList = setting.domainList;
-        document.title = setting.title;
-
         if (user) {
+            const accountStore = useAccountStore();
+            const userStore = useUserStore();
             accountStore.currentAccountId = user.account.accountId;
             accountStore.currentAccount = user.account;
             userStore.user = user;
-
-            const routers = permsToRouter(user.permKeys);
-            routers.forEach(routerData => {
+            permsToRouter(user.permKeys).forEach(routerData => {
                 router.addRoute('layout', routerData);
             });
         }
-
     } else {
         setting = await websiteConfig();
-        settingStore.settings = setting;
-        settingStore.domainList = setting.domainList;
-        document.title = setting.title;
     }
+
+    settingStore.settings = setting;
+    settingStore.domainList = setting.domainList;
+    document.title = setting.title;
 
     removeLoading();
 }
 
-function removeLoading() {
-    if (window.innerWidth < 1025) {
-        document.documentElement.style.setProperty('--loading-hide-transition', 'none')
+export async function initUser() {
+    const emailStore = useEmailStore()
+    const accountStore = useAccountStore()
+    emailStore.folders = []
+    emailStore.foldersLoaded = false
+    const [user] = await Promise.all([
+        loginUserInfo(),
+        emailStore.loadFolders().catch(error => console.error(error))
+    ])
+    accountStore.currentAccountId = user.account.accountId
+    accountStore.currentAccount = user.account
+    useUserStore().user = user
+    for (const route of permsToRouter(user.permKeys)) {
+        router.addRoute('layout', route)
     }
-    const doc = document.getElementById('loading-first');
-    doc.classList.add('loading-hide')
-    setTimeout(() => {
-        doc.remove()
-    },1000)
 }
-
