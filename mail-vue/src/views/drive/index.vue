@@ -10,7 +10,7 @@
           <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFile') }}
         </el-button>
-        <el-button v-perm="'drive:upload'" type="primary" plain :disabled="uploadQueue.length > 0" @click="triggerFolderUpload">
+        <el-button v-perm="'drive:upload'" type="primary" :disabled="uploadQueue.length > 0" @click="triggerFolderUpload">
           <Icon icon="mdi:folder-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFolder') }}
         </el-button>
