@@ -20,6 +20,51 @@
       metaTag.setAttribute('content', isDark ? '#0a0614' : '#05070a');
     }
   </script>
+  <script>
+    // 自诊断：应用 8 秒内未启动时，把失败原因直接显示在加载页上（便于手机端远程排查）
+    window.__APP_BOOTED__ = false;
+    (function () {
+      var shown = false;
+      function diag(title, detail) {
+        if (shown || window.__APP_BOOTED__) return;
+        shown = true;
+        try {
+          var box = document.querySelector('#loading-first .loading-icon');
+          if (!box) return;
+          var t = document.createElement('div');
+          t.style.cssText = 'margin-top:14px;max-width:86vw;font-size:12px;line-height:1.7;color:#ff8f8f;text-align:center;white-space:pre-wrap;word-break:break-all;';
+          t.textContent = title + (detail ? '\n' + detail : '');
+          box.appendChild(t);
+        } catch (e) { }
+      }
+      window.addEventListener('error', function (e) {
+        if (window.__APP_BOOTED__) return;
+        if (e && e.target && e.target.src) {
+          diag('资源加载失败：', String(e.target.src).slice(0, 160));
+        } else if (e && e.message) {
+          diag('页面脚本出错：', String(e.message).slice(0, 200));
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        if (window.__APP_BOOTED__) return;
+        var r = e && e.reason;
+        var m = r ? (r.message || String(r)) : '';
+        diag('脚本异步错误：', String(m).slice(0, 200));
+      });
+      setTimeout(function () {
+        if (window.__APP_BOOTED__) return;
+        var m = navigator.userAgent.match(/Chrom(?:e|ium)\/(\d+)/);
+        var ver = m ? ('WebView 内核 Chromium ' + m[1]) : 'WebView 内核未知';
+        fetch('/api/setting/websiteConfig', { cache: 'no-store' })
+          .then(function (r) {
+            diag('应用未能启动（服务器连接正常）', ver + ' · 可能是设备 WebView 版本过低导致脚本不兼容');
+          })
+          .catch(function (err) {
+            diag('无法连接到邮件服务器（网络不通或被拦截）', ver + (err && err.message ? ' · ' + err.message : ''));
+          });
+      }, 8000);
+    })();
+  </script>
 </head>
 <style>
   html {

@@ -52,7 +52,8 @@ export default defineConfig(({mode}) => {
             }
         },
         build: {
-            target: 'es2022',
+            // es2019 兼容旧手机系统 WebView（Chromium 72+）；顶层 await 已在 main.js 中移除
+            target: 'es2019',
             outDir: env.VITE_OUT_DIR || 'dist',
             emptyOutDir: true,
             assetsInclude: ['**/*.json']

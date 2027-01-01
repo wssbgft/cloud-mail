@@ -14,13 +14,21 @@ import { removeLoading } from '@/utils/loading.js';
 const pinia = createPinia().use(piniaPersistedState)
 import i18n from "@/i18n/index.js";
 const app = createApp(App).use(pinia)
-// 初始化失败时也要保证应用挂载，避免整页停在 loading 遮罩上
-await init().catch(error => {
-    console.error('初始化失败：', error);
-    removeLoading();
-})
 watch(() => useAccountStore().currentAccountId, () => useEmailStore().clearDetails(), {flush: 'sync'})
 app.use(router).use(i18n).directive('perm',perm)
 app.config.devtools = true;
 
-app.mount('#app');
+// 不使用顶层 await（Chromium 89+ 才支持，旧手机 WebView 会解析失败卡在加载页）
+async function bootstrap() {
+    // 初始化失败时也要保证应用挂载，避免整页停在 loading 遮罩上
+    try {
+        await init();
+    } catch (error) {
+        console.error('初始化失败：', error);
+        removeLoading();
+    }
+    app.mount('#app');
+    window.__APP_BOOTED__ = true;
+}
+
+bootstrap();
