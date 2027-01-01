@@ -10,6 +10,10 @@
           <Icon icon="mdi:cloud-upload-outline" width="17" height="17" style="margin-right: 5px" />
           {{ $t('uploadFile') }}
         </el-button>
+        <el-button v-perm="'drive:upload'" type="primary" plain :disabled="uploadQueue.length > 0" @click="triggerFolderUpload">
+          <Icon icon="mdi:folder-upload-outline" width="17" height="17" style="margin-right: 5px" />
+          {{ $t('uploadFolder') }}
+        </el-button>
         <el-button v-if="selectedFileIds.length > 0" type="primary" plain @click="shareSelectedFiles">
           <Icon icon="iconoir:share-ios" width="15" height="15" style="margin-right: 4px" />
           {{ $t('share') }} ({{ selectedFileIds.length }})
@@ -63,7 +67,7 @@
          @drop.prevent="onDrop">
       <div v-if="uploadQueue.length" class="upload-box">
         <div v-for="item in uploadQueue" :key="item.uid" class="upload-item">
-          <span class="upload-name">{{ item.name }}</span>
+          <span class="upload-name" :title="item.name">{{ item.name }}</span>
           <el-progress class="upload-progress" :percentage="item.percent" :status="item.status" :stroke-width="8" />
         </div>
       </div>
@@ -134,6 +138,7 @@
     </div>
 
     <input ref="fileInputRef" type="file" multiple style="display: none" @change="onFileChange" />
+    <input ref="folderInputRef" type="file" webkitdirectory directory multiple style="display: none" @change="onFolderChange" />
 
     <el-dialog v-model="nameDialog.show" :title="nameDialog.title" width="380px">
       <el-input
@@ -185,7 +190,7 @@ import { useI18n } from 'vue-i18n';
 import { Icon } from '@iconify/vue';
 import dayjs from 'dayjs';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { driveList, driveMkdir, driveRename, driveUpload, driveDelete, driveFetchBlob, saveBlobAsFile, driveCreateShare } from '@/request/drive.js';
+import { driveList, driveMkdir, driveRename, driveUpload, driveDelete, driveFetchBlob, saveBlobAsFile, driveCreateShare, driveFolderList } from '@/request/drive.js';
 import { hasPerm } from '@/perm/perm.js';
 
 const { t } = useI18n();
@@ -199,6 +204,7 @@ const usedSize = ref(0);
 const storageType = ref('KV');
 const selectedIds = ref([]);
 const fileInputRef = ref(null);
+const folderInputRef = ref(null);
 const uploadQueue = ref([]);
 const dragging = ref(false);
 const previewUrls = ref([]);
@@ -328,37 +334,83 @@ function triggerUpload() {
   fileInputRef.value && fileInputRef.value.click();
 }
 
-async function uploadFiles(files) {
+function triggerFolderUpload() {
+  folderInputRef.value && folderInputRef.value.click();
+}
+
+let folderIndexCache = null;
+async function getFolderIndex() {
+  if (!folderIndexCache) {
+    const rows = await driveFolderList() || [];
+    folderIndexCache = new Map();
+    for (const row of rows) {
+      folderIndexCache.set(`${row.parentId}/${row.name}`, row.driveId);
+    }
+  }
+  return folderIndexCache;
+}
+
+async function ensureFolderPath(dirParts, rootParentId) {
+  if (!dirParts.length) return rootParentId;
+  const index = await getFolderIndex();
+  let current = rootParentId;
+  for (const raw of dirParts) {
+    const name = String(raw || '').trim().slice(0, 200);
+    if (!name || name === '.' || name === '..') continue;
+    const key = `${current}/${name}`;
+    if (index.has(key)) {
+      current = index.get(key);
+      continue;
+    }
+    const created = await driveMkdir(name, current);
+    current = created.driveId;
+    index.set(key, current);
+  }
+  return current;
+}
+
+async function uploadFiles(entries) {
   if (!hasUploadPerm.value) return;
-  const targetParentId = isSearching.value ? parentId.value : parentId.value;
-  const arr = Array.from(files || []);
+  const targetParentId = parentId.value;
+  const arr = Array.from(entries || []);
   if (!arr.length) return;
 
+  const items = arr.map(item => {
+    if (item && (item.file || item.dir)) return item;
+    return { file: item, path: item.webkitRelativePath || item.name };
+  });
+
   let failCount = 0;
-  for (const file of arr) {
+  for (const item of items) {
+    const relPath = item.dir || item.path || item.file.name;
     const task = {
       uid: `${Date.now()}-${Math.random()}`,
-      name: file.name,
+      name: relPath,
       percent: 0,
       status: ''
     };
     uploadQueue.value.push(task);
     try {
-      await driveUpload(file, targetParentId, (e) => {
-        if (e.total) {
-          task.percent = Math.min(99, Math.round((e.loaded * 100) / e.total));
-        }
-      });
+      const parts = String(relPath || '').split('/').filter(Boolean);
+      const parentForFile = await ensureFolderPath(item.dir ? parts : parts.slice(0, -1), targetParentId);
+      if (item.file) {
+        await driveUpload(item.file, parentForFile, (e) => {
+          if (e.total) {
+            task.percent = Math.min(99, Math.round((e.loaded * 100) / e.total));
+          }
+        });
+      }
       task.percent = 100;
       task.status = 'success';
     } catch (err) {
       task.status = 'exception';
       task.percent = 100;
       failCount++;
-      ElMessage.error(`${file.name}: ${err?.message || t('uploadFail')}`);
+      ElMessage.error(`${relPath}: ${err?.message || t('uploadFail')}`);
     }
   }
 
+  folderIndexCache = null;
   if (failCount === 0) {
     ElMessage.success(t('uploadSuccess'));
   } else {
@@ -376,6 +428,17 @@ function onFileChange(e) {
   e.target.value = '';
 }
 
+function onFolderChange(e) {
+  const files = Array.from(e.target.files || []);
+  if (files.length) {
+    uploadFiles(files.map(file => ({
+      file,
+      path: file.webkitRelativePath || file.name
+    })));
+  }
+  e.target.value = '';
+}
+
 function onDragOver(e) {
   if (!hasUploadPerm.value) return;
   if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
@@ -389,9 +452,48 @@ function onDragLeave(e) {
   }
 }
 
-function onDrop(e) {
+function readDroppedEntry(entry, prefix = '') {
+  if (entry.isFile) {
+    return new Promise((resolve, reject) => {
+      entry.file(file => resolve([{ file, path: `${prefix}${entry.name}` }]), reject);
+    });
+  }
+  if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const readBatch = () => new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+    return (async () => {
+      const children = [];
+      while (true) {
+        const batch = await readBatch();
+        if (!batch.length) break;
+        children.push(...batch);
+      }
+      const out = [];
+      for (const child of children) {
+        out.push(...await readDroppedEntry(child, `${prefix}${entry.name}/`));
+      }
+      if (!out.length) out.push({ dir: `${prefix}${entry.name}` });
+      return out;
+    })();
+  }
+  return Promise.resolve([]);
+}
+
+async function onDrop(e) {
   dragging.value = false;
   if (!hasUploadPerm.value) return;
+  const items = e.dataTransfer?.items;
+  const entries = items && Array.from(items).map(i => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (entries && entries.length) {
+    const out = [];
+    for (const entry of entries) {
+      out.push(...await readDroppedEntry(entry));
+    }
+    if (out.length) {
+      uploadFiles(out);
+      return;
+    }
+  }
   const files = e.dataTransfer?.files;
   if (files && files.length) {
     uploadFiles(files);
