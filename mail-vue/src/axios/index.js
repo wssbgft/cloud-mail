@@ -1,7 +1,11 @@
 import axios from "axios";
+import { ElMessageBox } from "element-plus";
 import router from "@/router";
 import i18n from "@/i18n/index.js";
 import {useSettingStore} from "@/store/setting.js";
+
+const VIOLATION_MESSAGE = '此账号因邮件发送或云盘上传违规内容被自动封禁';
+let violationAlertShown = false;
 
 let http = axios.create({
     baseURL: import.meta.env.VITE_BASE_URL
@@ -26,13 +30,26 @@ http.interceptors.response.use((res) => {
                 data.code === 200 ? resolve(data.data) : reject(data)
 
             } else if (data.code === 401) {
-                ElMessage({
-                    message: data.message,
-                    type: 'error',
-                    plain: true,
-                    grouping: true,
-                    repeatNum: -4,
-                })
+                if (data.message === VIOLATION_MESSAGE) {
+                    if (!violationAlertShown) {
+                        violationAlertShown = true
+                        ElMessageBox.alert(VIOLATION_MESSAGE, '账号已封禁', {
+                            confirmButtonText: '确定',
+                            type: 'warning',
+                            closeOnClickModal: false,
+                            closeOnPressEscape: false,
+                            callback: () => { violationAlertShown = false }
+                        }).catch(() => { violationAlertShown = false })
+                    }
+                } else {
+                    ElMessage({
+                        message: data.message,
+                        type: 'error',
+                        plain: true,
+                        grouping: true,
+                        repeatNum: -4,
+                    })
+                }
                 localStorage.removeItem('token')
                 router.replace('/login')
                 reject(data)

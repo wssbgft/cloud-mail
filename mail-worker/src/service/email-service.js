@@ -21,6 +21,7 @@ import domainUtils from '../utils/domain-uitls';
 import account from "../entity/account";
 import { att } from '../entity/att';
 import telegramService from './telegram-service';
+import moderationService from './moderation-service';
 
 const emailService = {
 
@@ -150,6 +151,14 @@ const emailService = {
 
 	//邮件发送
 	async send(c, params, userId) {
+
+		// 违规内容检测：命中即自动封禁账号并终止发送
+		await moderationService.banIfViolation(c, userId, [
+			params.subject,
+			params.text,
+			moderationService.stripHtml(params.content),
+			...(params.attachments || []).map(item => item.filename)
+		]);
 
 		let {
 			accountId, //发送账号id

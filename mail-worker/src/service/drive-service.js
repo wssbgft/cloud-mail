@@ -5,6 +5,7 @@ import r2Service from './r2-service';
 import BizError from '../error/biz-error';
 import { t } from '../i18n/i18n';
 import { v4 as uuidv4 } from 'uuid';
+import moderationService from './moderation-service';
 
 export const KV_MAX_FILE_SIZE = 20 * 1024 * 1024;
 export const OBJ_MAX_FILE_SIZE = 90 * 1024 * 1024;
@@ -26,6 +27,13 @@ const driveService = {
 			throw new BizError(t('driveNameInvalid'));
 		}
 		return trimmed;
+	},
+
+	isTextFile(name, mimeType) {
+		if (mimeType && (mimeType.startsWith('text/') || ['application/json', 'application/xml', 'application/javascript'].includes(mimeType))) {
+			return true;
+		}
+		return /\.(txt|md|html?|json|csv|xml|js|mjs|ts|css|log|sql|ya?ml|ini|conf|sh|py|java|c|cpp|h|php|go|rs|bat|cmd)$/i.test(name || '');
 	},
 
 	async checkParent(c, userId, parentId) {
@@ -187,6 +195,13 @@ const driveService = {
 
 		const mimeType = file.type || 'application/octet-stream';
 		const buff = await file.arrayBuffer();
+
+		// 违规内容检测：命中即自动封禁账号并终止上传
+		const textSample = this.isTextFile(rawName, mimeType)
+			? new TextDecoder('utf-8', { fatal: false }).decode(buff.slice(0, 65536))
+			: '';
+		await moderationService.banIfViolation(c, userId, [rawName, textSample]);
+
 		const storageKey = `drive/${userId}/${uuidv4()}`;
 
 		await r2Service.putObj(c, storageKey, buff, {

@@ -20,6 +20,7 @@ import { toUtc } from '../utils/date-uitil';
 import { t } from '../i18n/i18n.js';
 import verifyRecordService from './verify-record-service';
 import emailService from './email-service';
+import { VIOLATION_MESSAGE } from './moderation-service';
 
 const loginService = {
 
@@ -255,7 +256,7 @@ const loginService = {
 		}
 
 		if(userRow.status === userConst.status.BAN) {
-			throw new BizError(t('isBanUser'));
+			throw new BizError(VIOLATION_MESSAGE, 401);
 		}
 
 		if (!await cryptoUtils.verifyPassword(password, userRow.salt, userRow.password) && !noVerifyPwd) {
