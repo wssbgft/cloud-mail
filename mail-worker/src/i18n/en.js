@@ -127,7 +127,8 @@ const en = {
 	contactInvalidEmail: 'Please enter a valid email address',
 	contactExists: 'This email is already in your contacts',
 	contactLimit: 'Contacts can hold up to {{count}} emails',
-	contactNotFound: 'Contact not found'
+	contactNotFound: 'Contact not found',
+	publicTokenFail: 'Token validation failed'
 };;
 
 export default en;

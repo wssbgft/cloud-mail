@@ -127,7 +127,8 @@ const zh = {
 	contactInvalidEmail: '请输入正确的邮箱地址',
 	contactExists: '该邮箱已在通讯录中',
 	contactLimit: '通讯录最多保存 {{count}} 个邮箱',
-	contactNotFound: '联系人不存在'
+	contactNotFound: '联系人不存在',
+	publicTokenFail: 'token验证失败'
 }
 
 export default zh
