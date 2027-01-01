@@ -140,6 +140,13 @@
         </el-button>
       </div>
     </el-dialog>
+    <button type="button" class="theme-toggle" @click="openDark"
+            :title="uiStore.dark ? '切换到苦力怕绿主题' : '切换到末影人紫主题'"
+            aria-label="切换主题">
+      <svg class="theme-pixel-icon" viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="currentColor" d="M0 0h10v1H0zM0 9h10v1H0zM0 0h1v10H0zM9 0h1v10H9zM2 3h2v2H2zM6 3h2v2H6zM4 5h2v2H4zM3 6h1v2H3zM6 6h1v2H6zM4 7h2v1H4z"/>
+      </svg>
+    </button>
     <a v-show="settingStore.settings.projectLink" class="github" href="https://github.com/maillab/cloud-mail">
       <Icon icon="mingcute:github-line" color="var(--el-color-primary)" width="20" height="20" />
     </a>
@@ -232,9 +239,44 @@ window.loadBefore = (e) => {
 }
 
 const loginOpacity = computed(() => {
-  const opacity = settingStore.settings.loginOpacity
-  return uiStore.dark ? `rgba(0, 0, 0, ${opacity})` : `rgba(255, 255, 255, ${opacity})`
+  const opacity = Math.max(Number(settingStore.settings.loginOpacity) || 0.88, 0.82)
+  return uiStore.dark ? `rgba(14, 7, 24, ${opacity})` : `rgba(6, 14, 10, ${opacity})`
 })
+
+function openDark(e) {
+  const nextIsDark = !uiStore.dark
+  const root = document.documentElement
+
+  if (!document.startViewTransition) {
+    switchDark(nextIsDark, root)
+    return
+  }
+
+  const x = e.clientX
+  const y = e.clientY
+  const maxX = Math.max(x, window.innerWidth - x)
+  const maxY = Math.max(y, window.innerHeight - y)
+  const endRadius = Math.hypot(maxX, maxY)
+
+  root.setAttribute('data-theme-to', nextIsDark ? 'dark' : 'light')
+  root.style.setProperty('--vt-x', `${x}px`)
+  root.style.setProperty('--vt-y', `${y}px`)
+  root.style.setProperty('--vt-end-radius', `${endRadius + 10}px`)
+
+  const transition = document.startViewTransition(() => {
+    switchDark(nextIsDark, root)
+  })
+  transition.finished.finally(() => {
+    root.removeAttribute('data-theme-to')
+  })
+}
+
+function switchDark(nextIsDark, root) {
+  root.setAttribute('class', nextIsDark ? 'dark' : '')
+  const metaTag = document.getElementById('theme-color-meta')
+  metaTag?.setAttribute('content', nextIsDark ? '#0a0614' : '#05070a')
+  uiStore.dark = nextIsDark
+}
 
 const background = computed(() => {
 
@@ -580,6 +622,8 @@ function submitRegister() {
 
 .container {
   background: v-bind(loginOpacity);
+  backdrop-filter: blur(12px);
+  color: var(--el-text-color-primary);
   padding-left: 40px;
   padding-right: 40px;
   display: flex;
@@ -614,26 +658,37 @@ function submitRegister() {
     margin-top: 5px;
     margin-bottom: 18px;
     color: var(--form-desc-color);
+    font-weight: 500;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
   }
 
   .form-title {
     font-weight: bold;
     font-size: 22px !important;
+    color: var(--el-text-color-primary);
+    text-shadow: 0 0 18px rgba(var(--creeper-rgb), .4);
   }
 
   .switch {
     margin-top: 20px;
     text-align: center;
+    color: var(--el-text-color-regular);
 
     span {
       color: var(--login-switch-color);
       cursor: pointer;
+      font-weight: 600;
+
+      &:hover {
+        color: var(--alice);
+      }
     }
   }
 
   :deep(.el-input__wrapper) {
     border-radius: 6px;
     background: var(--el-bg-color);
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
   }
 
   .email-input :deep(.el-input__wrapper) {
@@ -676,7 +731,8 @@ function submitRegister() {
   top: 0;
 }
 
-.github {
+.github,
+.theme-toggle {
   position: fixed;
   width: 35px;
   height: 35px;
@@ -684,13 +740,30 @@ function submitRegister() {
   justify-content: center;
   align-items: center;
   border-radius: 50%;
-  background: var(--el-bg-color);
+  background: var(--panel-a);
+  backdrop-filter: blur(10px);
   bottom: 10px;
   right: 10px;
   z-index: 1000;
   border: 1px solid var(--el-border-color-light);
   box-shadow: var(--el-box-shadow-light);
   cursor: pointer;
+  transition: transform .25s ease, box-shadow .25s ease;
+
+  &:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 16px rgba(var(--lime-rgb), .4);
+  }
+}
+
+.theme-toggle {
+  right: 53px;
+
+  .theme-pixel-icon {
+    display: block;
+    color: var(--lime);
+    filter: drop-shadow(0 0 6px rgba(var(--lime-rgb), .55));
+  }
 }
 
 :deep(.el-input-group__append) {

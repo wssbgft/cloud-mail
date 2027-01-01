@@ -120,7 +120,7 @@ html:root {
     --el-text-color-primary: #eaffea;
     --el-text-color-regular: #c8d6cb;
     --el-text-color-secondary: #9aa89d;
-    --el-text-color-placeholder: #75867a;
+    --el-text-color-placeholder: #9aa89d;
     --el-border-color: rgba(124,252,0,.24);
     --el-border-color-light: rgba(124,252,0,.16);
     --el-border-color-lighter: rgba(124,252,0,.10);
@@ -146,7 +146,7 @@ html:root {
     --email-scroll-content-color: rgba(234,255,234,.35);
     --email-hover-background: rgba(76,175,80,.14);
     --login-border: 1px solid rgba(124,252,0,.24);
-    --form-desc-color: var(--dim);
+    --form-desc-color: var(--el-text-color-regular);
     --login-switch-color: var(--lime);
     --scrollbar-track-color: var(--scroll-track);
     --base-border-color: rgba(124,252,0,.24);
@@ -244,7 +244,7 @@ html:root {
     --el-text-color-primary: #EFE6FB;
     --el-text-color-regular: #d3c6e2;
     --el-text-color-secondary: #A196B8;
-    --el-text-color-placeholder: #85799a;
+    --el-text-color-placeholder: #b3a7c9;
     --el-border-color: rgba(176,124,232,.28);
     --el-border-color-light: rgba(176,124,232,.18);
     --el-border-color-lighter: rgba(176,124,232,.11);
@@ -267,7 +267,7 @@ html:root {
     --email-scroll-content-color: rgba(239,230,251,.35);
     --email-hover-background: rgba(123,47,190,.16);
     --login-border: 1px solid rgba(176,124,232,.28);
-    --form-desc-color: var(--dim);
+    --form-desc-color: var(--el-text-color-regular);
     --login-switch-color: var(--lime);
     --scrollbar-track-color: var(--scroll-track);
     --base-border-color: rgba(176,124,232,.28);
