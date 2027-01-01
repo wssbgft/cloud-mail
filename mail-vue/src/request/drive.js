@@ -54,7 +54,55 @@ export async function driveFetchBlob(id, inline = false) {
     return await resp.blob();
 }
 
-export function saveBlobAsFile(blob, filename) {
+// 安卓客户端（WebView 套壳）不支持 blob: 链接下载，检测到原生桥时改走原生写入
+function nativeApp() {
+    const app = typeof window !== 'undefined' && window.WssbgftApp;
+    return app && typeof app.downloadBegin === 'function' ? app : null;
+}
+
+function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const s = String(reader.result || '');
+            const i = s.indexOf(',');
+            resolve(i >= 0 ? s.slice(i + 1) : s);
+        };
+        reader.onerror = () => reject(reader.error || new Error('blob read fail'));
+        reader.readAsDataURL(blob);
+    });
+}
+
+async function saveBlobViaApp(blob, filename, mime) {
+    const app = nativeApp();
+    const name = String(filename || 'file').replace(/\0/g, '');
+    const id = app.downloadBegin(name, mime || blob.type || '', blob.size || 0);
+    if (id === 'need-permission') {
+        throw new Error('需要存储权限，请在系统弹窗中允许后重试');
+    }
+    if (!id) {
+        throw new Error('无法开始下载');
+    }
+    const CHUNK = 384 * 1024;
+    let offset = 0;
+    try {
+        while (offset < blob.size) {
+            const part = blob.slice(offset, Math.min(offset + CHUNK, blob.size));
+            app.downloadChunk(id, await blobToBase64(part));
+            offset += CHUNK;
+        }
+        app.downloadFinish(id);
+    } catch (e) {
+        try { app.downloadCancel(id, String((e && e.message) || '')); } catch (ignored) { }
+        throw e;
+    }
+}
+
+export async function saveBlobAsFile(blob, filename, mime = '') {
+    if (nativeApp()) {
+        await saveBlobViaApp(blob, filename, mime);
+        return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

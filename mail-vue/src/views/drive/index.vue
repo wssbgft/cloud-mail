@@ -654,7 +654,7 @@ async function shareItem(row) {
 async function download(row) {
   try {
     const blob = await driveFetchBlob(row.driveId, false);
-    saveBlobAsFile(blob, row.name);
+    await saveBlobAsFile(blob, row.name, row.mimeType || '');
   } catch (e) {
     ElMessage.error(e.message || t('uploadFail'));
   }
