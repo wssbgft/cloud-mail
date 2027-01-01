@@ -378,6 +378,52 @@ body::after { /* 像素网格 */
     text-shadow: 0 0 12px rgba(var(--lime-rgb),.75);
 }
 
+/* ===========================================================
+   按钮微交互：悬停抬升 / 按下回弹 / 松手弹回
+   按下快速收缩，松手带轻微过冲弹回；卡片悬停抬升描边发亮。
+   光晕色用主题 RGB 变量，绿/紫两套主题自动跟随；
+   prefers-reduced-motion 已由文件末尾全局块统一关闭。
+   =========================================================== */
+.el-button {
+    transition:
+        transform .3s cubic-bezier(.34, 1.56, .64, 1),
+        box-shadow .25s ease,
+        background-color .2s ease,
+        border-color .2s ease,
+        color .2s ease;
+}
+
+.el-button:not(.is-disabled):hover {
+    transform: translateY(-2px);
+}
+
+.el-button--small:not(.is-disabled):hover,
+.el-button--text:not(.is-disabled):hover,
+.el-button.is-link:not(.is-disabled):hover,
+.el-button.is-text:not(.is-disabled):hover {
+    transform: translateY(-1px);
+}
+
+.el-button:not(.is-disabled):not(.el-button--primary):not(.is-link):not(.is-text):not(.el-button--text):hover {
+    box-shadow: 0 4px 14px rgba(0,0,0,.35), 0 0 12px rgba(var(--creeper-rgb),.18);
+}
+
+.el-button:not(.is-disabled):active {
+    transform: scale(.94);
+    transition-duration: .08s;
+    transition-timing-function: ease-out;
+}
+
+.el-card {
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+
+.el-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--line);
+    box-shadow: 0 10px 26px rgba(0,0,0,.42), 0 0 16px rgba(var(--creeper-rgb),.10);
+}
+
 /* 玻璃拟态：面板 / 弹窗 */
 .el-card, .el-dialog, .el-drawer {
     -webkit-backdrop-filter: blur(12px) saturate(125%);
