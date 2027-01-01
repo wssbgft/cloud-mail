@@ -2,6 +2,10 @@
   <div class="contacts-page">
     <div class="toolbar">
       <div class="toolbar-left">
+        <span class="page-title">
+          <ContactsIcon :size="20" />
+          {{ $t('contacts') }}
+        </span>
         <el-button type="primary" @click="openAdd">
           <Icon icon="fluent:person-add-20-regular" width="17" height="17" style="margin-right: 5px" />
           {{ $t('contactAdd') }}
@@ -63,7 +67,7 @@
         </el-table-column>
         <template #empty>
           <div class="empty-tip">
-            <Icon icon="fluent:person-20-regular" width="36" height="36" />
+            <ContactsIcon :size="40" />
             <div>{{ keyword ? $t('contactNoMatch') : $t('contactEmpty') }}</div>
           </div>
         </template>
@@ -91,6 +95,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Icon } from '@iconify/vue';
+import ContactsIcon from '@/components/contacts-icon/index.vue';
 import { useI18n } from 'vue-i18n';
 import { useUiStore } from '@/store/ui.js';
 import { contactList, contactAdd, contactUpdate, contactDelete } from '@/request/contact.js';
@@ -215,6 +220,15 @@ onMounted(loadList);
     width: 260px;
   }
 
+  .page-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: bold;
+    color: var(--el-color-primary);
+  }
+
   .count-tip {
     font-size: 13px;
     color: var(--el-text-color-secondary);
@@ -266,5 +280,10 @@ onMounted(loadList);
   gap: 10px;
   padding: 40px 0;
   color: var(--el-text-color-secondary);
+
+  :deep(.contacts-icon) {
+    color: var(--el-color-primary);
+    opacity: .65;
+  }
 }
 </style>

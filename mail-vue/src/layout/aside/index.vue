@@ -28,7 +28,7 @@
         </el-menu-item>
         <el-menu-item @click="router.push({name: 'contacts'})" index="contacts"
                       :class="route.meta.name === 'contacts' ? 'choose-item' : ''">
-          <Icon icon="iconoir:address-book" width="20" height="20" />
+          <ContactsIcon :size="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('contacts')}}</span>
         </el-menu-item>
         <el-menu-item @click="router.push({name: 'drive'})" index="drive" v-perm="'drive:query'"
@@ -83,6 +83,7 @@
 import router from "@/router/index.js";
 import { useRoute } from "vue-router";
 import {Icon} from "@iconify/vue";
+import ContactsIcon from "@/components/contacts-icon/index.vue";
 import {useSettingStore} from "@/store/setting.js";
 
 const settingStore = useSettingStore();
