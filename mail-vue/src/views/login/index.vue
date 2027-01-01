@@ -941,7 +941,7 @@ function submitRegister() {
   background-size: cover;
   background-position: center;
   /* 压暗背景图，避免与前景文字和面板抢视觉 */
-  filter: brightness(.55) saturate(.85);
+  filter: brightness(.42) saturate(.8);
 }
 
 .custom-bg-tint {
@@ -953,7 +953,7 @@ function submitRegister() {
     radial-gradient(700px 420px at 96% 28%, var(--glow-3), transparent 72%),
     linear-gradient(180deg, var(--bg-a) 0%, var(--bg-b) 52%, var(--bg-c) 100%);
   /* 半透明叠加：保留背景图像素，同时把整体色调拉回当前主题 */
-  opacity: .58;
+  opacity: .78;
   mix-blend-mode: normal;
 }
 
