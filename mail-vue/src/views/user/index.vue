@@ -258,7 +258,11 @@
         </div>
         <div v-if="userDetails.status === 1 && userDetails.isDel !== 1" class="ban-reason-row">
           <span class="details-item-title">{{ $t('banReasonLabel') }}:</span>
-          <span>{{ userDetails.banReason || $t('noBanReason') }}</span>
+          <span class="ban-reason-text">{{ userDetails.banReason || $t('noBanReason') }}</span>
+          <el-button link type="primary" size="small" class="ban-reason-edit"
+                     @click="editBanReason(userDetails)">
+            {{ userDetails.banReason ? $t('editBanReason') : $t('fillBanReason') }}
+          </el-button>
         </div>
         <div><span class="details-item-title">{{ $t('registrationIp') }}:</span>{{
             userDetails.createIp || $t('unknown')
@@ -915,6 +919,26 @@ function httpSetStatus(user, banReason = '') {
   })
 }
 
+function editBanReason(user) {
+  ElMessageBox.prompt(t('banReasonPrompt'), t('banReasonTitle'), {
+    confirmButtonText: t('confirm'),
+    cancelButtonText: t('cancel'),
+    inputValue: user.banReason || '',
+    inputPlaceholder: t('banReasonPlaceholder'),
+    type: 'warning'
+  }).then(({ value }) => {
+    const reason = (value || '').trim()
+    userSetStatus({status: 1, userId: user.userId, banReason: reason}).then(() => {
+      user.banReason = reason
+      ElMessage({
+        message: t('saveSuccessMsg'),
+        type: 'success',
+        plain: true
+      })
+    })
+  }).catch(() => {})
+}
+
 function setType() {
   settingLoading.value = true
   userSetType({type: userForm.type, userId: userForm.userId}).then(() => {
@@ -1168,12 +1192,27 @@ function adjustWidth() {
   }
 
   .ban-reason-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     padding: 8px 10px;
     border-left: 3px solid var(--el-color-danger);
     background: rgba(245, 108, 108, .1);
     border-radius: 4px;
     color: var(--el-text-color-primary);
     word-break: break-word;
+
+    .ban-reason-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ban-reason-edit {
+      flex-shrink: 0;
+      margin-left: auto;
+      height: auto;
+      padding: 0;
+    }
   }
 }
 

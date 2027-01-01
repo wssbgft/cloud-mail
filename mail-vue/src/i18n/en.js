@@ -404,7 +404,9 @@ const en = {
     banReasonPlaceholder: 'e.g. Sent violating emails',
     banReasonRequired: 'Please enter a ban reason',
     banReasonLabel: 'Ban reason',
-    noBanReason: 'Not specified'
+    noBanReason: 'Not specified',
+    fillBanReason: 'Add reason',
+    editBanReason: 'Edit'
 }
 
 export default en

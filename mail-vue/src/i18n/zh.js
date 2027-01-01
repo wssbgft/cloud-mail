@@ -404,6 +404,8 @@ const zh = {
     banReasonPlaceholder: '例如：发送违规邮件',
     banReasonRequired: '请填写封禁理由',
     banReasonLabel: '封禁理由',
-    noBanReason: '未填写'
+    noBanReason: '未填写',
+    fillBanReason: '补充填写',
+    editBanReason: '修改'
 }
 export default zh
