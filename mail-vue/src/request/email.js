@@ -42,6 +42,7 @@ export function emailSend(form,progress) {
         onUploadProgress: (e) => {
             progress(e)
         },
-        noMsg: true
+        noMsg: true,
+        timeout: 0
     })
 }

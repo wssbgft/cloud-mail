@@ -26,8 +26,8 @@ export async function init() {
     const isSharePage = window.location.pathname.startsWith('/share/');
     let setting = null;
 
-    // 配置接口失败时降级为默认配置，保证应用仍能挂载并展示登录页，而不是白屏
-    const loadSetting = () => websiteConfig().catch(error => {
+    // 配置接口失败/超时时降级为默认配置，保证应用仍能挂载并展示登录页，而不是白屏
+    const loadSetting = () => websiteConfig({ timeout: 6 * 1000, noMsg: true }).catch(error => {
         console.error('获取站点配置失败：', error);
         return {
             domainList: [],
@@ -44,7 +44,7 @@ export async function init() {
         ]);
         setting = s;
     } else if (token && isSharePage) {
-        const userPromise = loginUserInfo({ noMsg: true }).catch(e => {
+        const userPromise = loginUserInfo({ noMsg: true, timeout: 6 * 1000 }).catch(e => {
             console.error(e);
             localStorage.removeItem('token');
             return null;
@@ -78,7 +78,7 @@ export async function initUser() {
     emailStore.folders = []
     emailStore.foldersLoaded = false
     const [user] = await Promise.all([
-        loginUserInfo(),
+        loginUserInfo({ timeout: 15 * 1000 }),
         emailStore.loadFolders().catch(error => console.error(error))
     ])
     accountStore.currentAccountId = user.account.accountId

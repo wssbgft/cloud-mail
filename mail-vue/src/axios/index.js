@@ -9,7 +9,9 @@ const VIOLATION_MESSAGE = '此账号因邮件发送或云盘上传违规内容�
 let violationAlertShown = false;
 
 let http = axios.create({
-    baseURL: import.meta.env.VITE_BASE_URL
+    baseURL: import.meta.env.VITE_BASE_URL,
+    // 全局超时：网络异常（尤其手机网络到 Cloudflare 不稳定）时请求不会永久挂起
+    timeout: 20 * 1000
 });
 
 http.interceptors.request.use(async config => {
@@ -118,7 +120,6 @@ http.interceptors.response.use((res) => {
                 plain: true,
                 grouping: true
             })
-            ElMessage.error('')
         } else if (error.response) {
             ElMessage({
                 message: i18n.global.t('serverBusyErrorMsg'),

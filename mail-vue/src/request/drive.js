@@ -19,7 +19,8 @@ export function driveUpload(file, parentId, onUploadProgress) {
     formData.append('parentId', parentId);
     return http.post('/drive/upload', formData, {
         noMsg: true,
-        onUploadProgress
+        onUploadProgress,
+        timeout: 0
     });
 }
 
