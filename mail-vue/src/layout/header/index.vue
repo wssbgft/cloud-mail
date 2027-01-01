@@ -124,6 +124,7 @@ import {useSettingStore} from "@/store/setting.js";
 import {hasPerm} from "@/perm/perm.js"
 import {useI18n} from "vue-i18n";
 import {setExtend} from "@/utils/day.js"
+import {applyTheme} from "@/utils/theme.js"
 import emailSearch from '@/components/email-search/index.vue'
 import allEmailSearch from '@/components/all-email-search/index.vue'
 import {useEmailStore} from '@/store/email.js'
@@ -305,9 +306,7 @@ function openDark(e) {
 }
 
 function switchDark(nextIsDark, root) {
-  root.setAttribute('class', nextIsDark ? 'dark' : '')
-  const metaTag = document.getElementById('theme-color-meta');
-  metaTag.setAttribute('content', nextIsDark ? '#0a0614' : '#05070a');
+  applyTheme(nextIsDark, root)
   uiStore.dark = nextIsDark
 }
 

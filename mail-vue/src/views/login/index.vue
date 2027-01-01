@@ -10,7 +10,10 @@
       <div class="x4 cloud"></div>
       <div class="x5 cloud"></div>
     </div>
-    <div v-else :style="background"></div>
+    <div v-else class="custom-bg" :style="background">
+      <!-- 主题色调遮罩：让自定义背景图融入苦力怕绿 / 末影人紫主题，同时透出主题星空与像素网格 -->
+      <div class="custom-bg-tint"></div>
+    </div>
     <div class="form-wrapper">
       <div class="container">
         <span class="form-title">{{ settingStore.settings.title }}</span>
@@ -178,6 +181,7 @@ import {initUser} from '@/init/init.js'
 import {useI18n} from "vue-i18n";
 import {oauthBindUser, oauthLinuxDoLogin, oauthGithubLogin, oauthGoogleLogin} from "@/request/ouath.js";
 import {reloadTurnstileScript} from "@/utils/turnstile-script.js";
+import {applyTheme} from "@/utils/theme.js";
 import loading from "@/components/loading/index.vue";
 
 const {t} = useI18n();
@@ -347,9 +351,7 @@ function openDark(e) {
 }
 
 function switchDark(nextIsDark, root) {
-  root.setAttribute('class', nextIsDark ? 'dark' : '')
-  const metaTag = document.getElementById('theme-color-meta')
-  metaTag?.setAttribute('content', nextIsDark ? '#0a0614' : '#05070a')
+  applyTheme(nextIsDark, root)
   uiStore.dark = nextIsDark
 }
 
@@ -927,6 +929,49 @@ function submitRegister() {
 #background-wrap {
   height: 100%;
   z-index: 0;
+}
+
+/* 自定义背景图：铺满视口并位于主题背景层之下，色调遮罩使其与当前主题融合 */
+.custom-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  /* 压暗背景图，避免与前景文字和面板抢视觉 */
+  filter: brightness(.55) saturate(.85);
+}
+
+.custom-bg-tint {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(1200px 620px at 50% -12%, var(--glow-1), transparent 72%),
+    radial-gradient(900px 520px at 8% 108%, var(--glow-2), transparent 72%),
+    radial-gradient(700px 420px at 96% 28%, var(--glow-3), transparent 72%),
+    linear-gradient(180deg, var(--bg-a) 0%, var(--bg-b) 52%, var(--bg-c) 100%);
+  /* 半透明叠加：保留背景图像素，同时把整体色调拉回当前主题 */
+  opacity: .58;
+  mix-blend-mode: normal;
+}
+
+/* 背景图之上再叠一层主题星空与像素网格，保持两种主题的统一质感 */
+.custom-bg-tint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 18px 24px, var(--star-1), transparent 60%),
+    radial-gradient(1.3px 1.3px at 132px 88px, var(--star-2), transparent 60%),
+    radial-gradient(1.8px 1.8px at 62px 168px, var(--star-3), transparent 60%),
+    radial-gradient(1.2px 1.2px at 208px 44px, var(--star-4), transparent 60%),
+    radial-gradient(1.4px 1.4px at 96px 232px, var(--star-5), transparent 60%),
+    radial-gradient(1.1px 1.1px at 168px 132px, var(--star-6), transparent 60%);
+  background-size: 240px 240px, 300px 300px, 360px 360px, 420px 420px, 300px 300px, 480px 480px;
+  opacity: .35;
+  animation: cm-twinkle 7s ease-in-out infinite alternate;
 }
 
 @keyframes animateCloud {

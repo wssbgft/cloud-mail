@@ -28,6 +28,7 @@
 import {useId} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useUiStore} from '@/store/ui.js'
+import {applyTheme} from '@/utils/theme.js'
 
 const {t} = useI18n()
 const uiStore = useUiStore()
@@ -40,13 +41,7 @@ const themeOptions = [
 function changeDark(nextIsDark) {
   if (nextIsDark === uiStore.dark) return
 
-  const root = document.documentElement
-  root.classList.toggle('dark', nextIsDark)
-  const isMobile = !window.matchMedia("(pointer: fine) and (hover: hover)").matches
-  document.getElementById('theme-color-meta')?.setAttribute(
-    'content',
-    nextIsDark ? (isMobile ? '#141414' : '#000000') : (isMobile ? '#191A23' : '#F1F1F1')
-  )
+  applyTheme(nextIsDark)
   uiStore.dark = nextIsDark
 }
 </script>
