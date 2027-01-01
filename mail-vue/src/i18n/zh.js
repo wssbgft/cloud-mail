@@ -398,6 +398,12 @@ const zh = {
     saveAgain: '再转存一份',
     needEmailAndPwd: '请输入邮箱和密码',
     invalidEmailTip: '请输入正确的邮箱地址',
-    shareLoginFail: '登录失败，请检查邮箱和密码'
+    shareLoginFail: '登录失败，请检查邮箱和密码',
+    banReasonTitle: '封禁理由',
+    banReasonPrompt: '请输入封禁理由（将显示在该用户的详情页）',
+    banReasonPlaceholder: '例如：发送违规邮件',
+    banReasonRequired: '请填写封禁理由',
+    banReasonLabel: '封禁理由',
+    noBanReason: '未填写'
 }
 export default zh

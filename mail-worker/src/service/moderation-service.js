@@ -51,14 +51,15 @@ const moderationService = {
 
 	stripHtml,
 
-	async banForViolation(c, userId) {
-		await userService.setStatus(c, { userId, status: userConst.status.BAN });
+	async banForViolation(c, userId, reason = VIOLATION_MESSAGE) {
+		await userService.setStatus(c, { userId, status: userConst.status.BAN, banReason: reason });
 		throw new BizError(VIOLATION_MESSAGE, 401);
 	},
 
 	async banIfViolation(c, userId, texts) {
-		if (this.findViolation(texts)) {
-			await this.banForViolation(c, userId);
+		const hit = this.findViolation(texts);
+		if (hit) {
+			await this.banForViolation(c, userId, `邮件发送或云盘上传违规内容（命中：${hit}）`);
 		}
 	}
 };

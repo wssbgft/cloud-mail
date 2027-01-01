@@ -255,11 +255,11 @@ const userService = {
 
 	async setStatus(c, params) {
 
-		const { status, userId } = params;
+		const { status, userId, banReason } = params;
 
 		await orm(c)
 			.update(user)
-			.set({ status })
+			.set({ status, banReason: status === userConst.status.BAN ? (banReason || '') : '' })
 			.where(eq(user.userId, userId))
 			.run();
 

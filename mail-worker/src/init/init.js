@@ -33,8 +33,21 @@ const dbInit = {
 		await this.v2_12DB(c);
 		await this.v2_13DB(c);
 		await this.v2_14DB(c);
+		await this.v2_15DB(c);
 		await settingService.refresh(c);
 		return c.text('success');
+	},
+
+	async v2_15DB(c) {
+		try {
+			const cols = await c.env.db.prepare(`PRAGMA table_info(user)`).all();
+			const names = (cols.results || []).map(r => r.name);
+			if (!names.includes('ban_reason')) {
+				await c.env.db.prepare(`ALTER TABLE user ADD COLUMN ban_reason TEXT NOT NULL DEFAULT ''`).run();
+			}
+		} catch (e) {
+			console.warn(`升级用户封禁理由字段失败：${e.message}`);
+		}
 	},
 
 	async v2_14DB(c) {

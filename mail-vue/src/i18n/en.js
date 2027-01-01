@@ -398,7 +398,13 @@ const en = {
     saveAgain: 'Save another copy',
     needEmailAndPwd: 'Please enter your email and password',
     invalidEmailTip: 'Please enter a valid email address',
-    shareLoginFail: 'Sign-in failed. Please check your email and password.'
+    shareLoginFail: 'Sign-in failed. Please check your email and password.',
+    banReasonTitle: 'Ban reason',
+    banReasonPrompt: 'Enter a ban reason (shown on this user\'s details page)',
+    banReasonPlaceholder: 'e.g. Sent violating emails',
+    banReasonRequired: 'Please enter a ban reason',
+    banReasonLabel: 'Ban reason',
+    noBanReason: 'Not specified'
 }
 
 export default en

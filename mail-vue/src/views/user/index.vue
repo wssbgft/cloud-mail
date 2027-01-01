@@ -256,6 +256,10 @@
           <el-tag disable-transitions v-else-if="userDetails.status === 1" type="danger">{{ $t('banned') }}
           </el-tag>
         </div>
+        <div v-if="userDetails.status === 1 && userDetails.isDel !== 1" class="ban-reason-row">
+          <span class="details-item-title">{{ $t('banReasonLabel') }}:</span>
+          <span>{{ userDetails.banReason || $t('noBanReason') }}</span>
+        </div>
         <div><span class="details-item-title">{{ $t('registrationIp') }}:</span>{{
             userDetails.createIp || $t('unknown')
           }}
@@ -880,13 +884,29 @@ function restore(user) {
 }
 
 function setStatus(user) {
-  httpSetStatus(user);
+  if (user.status === 0) {
+    ElMessageBox.prompt(t('banReasonPrompt'), t('banReasonTitle'), {
+      confirmButtonText: t('confirm'),
+      cancelButtonText: t('cancel'),
+      inputPlaceholder: t('banReasonPlaceholder'),
+      inputValidator: value => {
+        if (!value || !value.trim()) return t('banReasonRequired')
+        return true
+      },
+      type: 'warning'
+    }).then(({ value }) => {
+      httpSetStatus(user, value.trim())
+    }).catch(() => {})
+  } else {
+    httpSetStatus(user, '')
+  }
 }
 
-function httpSetStatus(user) {
+function httpSetStatus(user, banReason = '') {
   let status = user.status ? 0 : 1
-  userSetStatus({status: status, userId: user.userId}).then(() => {
+  userSetStatus({status: status, userId: user.userId, banReason: banReason}).then(() => {
     user.status = status
+    user.banReason = banReason
     ElMessage({
       message: t('saveSuccessMsg'),
       type: "success",
@@ -1142,9 +1162,18 @@ function adjustWidth() {
   gap: 10px;
   .details-item-title {
     white-space: pre;
-    color: #909399;
+    color: var(--el-text-color-secondary);
     font-weight: bold;
     padding-right: 10px;
+  }
+
+  .ban-reason-row {
+    padding: 8px 10px;
+    border-left: 3px solid var(--el-color-danger);
+    background: rgba(245, 108, 108, .1);
+    border-radius: 4px;
+    color: var(--el-text-color-primary);
+    word-break: break-word;
   }
 }
 
