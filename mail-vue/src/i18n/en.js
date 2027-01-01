@@ -420,7 +420,7 @@ const en = {
     contactCount: '{count} contacts',
     contactEmpty: 'No contacts yet. Click "Add contact" to save frequently used emails',
     contactNoMatch: 'No matching contacts',
-    contactEmailPlaceholder: 'e.g. name@example.com',
+    contactEmailPlaceholder: "e.g. name{'@'}example.com",
     contactNamePlaceholder: 'Optional, e.g. Alice',
     contactDeleteConfirm: 'Delete contact "{name}"?',
     contactInvalidEmailTip: 'Please enter a valid email address',

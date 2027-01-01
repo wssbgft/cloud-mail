@@ -6,10 +6,10 @@
           <ContactsIcon :size="20" />
           {{ $t('contacts') }}
         </span>
-        <el-button type="primary" @click="openAdd">
-          <Icon icon="fluent:person-add-20-regular" width="17" height="17" style="margin-right: 5px" />
-          {{ $t('contactAdd') }}
-        </el-button>
+        <button type="button" class="native-primary-button" @click.stop="openAdd">
+          <Icon icon="fluent:person-add-20-regular" width="17" height="17" />
+          <span>{{ $t('contactAdd') }}</span>
+        </button>
         <span class="count-tip">{{ $t('contactCount', {count: total}) }}</span>
       </div>
       <div class="toolbar-right">
@@ -74,31 +74,32 @@
       </el-table>
     </div>
 
-    <Teleport to="body">
-      <div v-if="dialogShow" class="contact-modal-mask" @click.self="dialogShow = false">
-        <div class="contact-modal">
-          <div class="contact-modal-header">
-            <span>{{ editing ? $t('contactEdit') : $t('contactAdd') }}</span>
-            <Icon icon="material-symbols-light:close-rounded" width="22" height="22"
-                  class="contact-modal-close" @click="dialogShow = false" />
+    <div v-if="dialogShow" class="contact-modal-mask" @click.self="dialogShow = false">
+      <div class="contact-modal" role="dialog" aria-modal="true" @click.stop>
+        <div class="contact-modal-header">
+          <span>{{ editing ? $t('contactEdit') : $t('contactAdd') }}</span>
+          <button type="button" class="contact-modal-close" aria-label="close" @click="dialogShow = false">×</button>
+        </div>
+        <form class="contact-form" @submit.prevent="submit">
+          <div class="contact-field">
+            <label class="field-label" for="contact-email">{{ $t('contactEmail') }} <span class="required-star">*</span></label>
+            <input id="contact-email" v-model="form.email" type="email" class="native-text-input"
+                   :placeholder="$t('contactEmailPlaceholder')" autocomplete="off" />
           </div>
-          <div class="contact-form">
-            <div class="contact-field">
-              <label class="field-label">{{ $t('contactEmail') }} <span class="required-star">*</span></label>
-              <el-input v-model="form.email" :placeholder="$t('contactEmailPlaceholder')" />
-            </div>
-            <div class="contact-field">
-              <label class="field-label">{{ $t('contactName') }}</label>
-              <el-input v-model="form.name" :placeholder="$t('contactNamePlaceholder')" />
-            </div>
+          <div class="contact-field">
+            <label class="field-label" for="contact-name">{{ $t('contactName') }}</label>
+            <input id="contact-name" v-model="form.name" type="text" class="native-text-input"
+                   :placeholder="$t('contactNamePlaceholder')" autocomplete="off" />
           </div>
           <div class="contact-modal-footer">
-            <el-button @click="dialogShow = false">{{ $t('cancel') }}</el-button>
-            <el-button type="primary" :loading="submitting" @click="submit">{{ $t('save') }}</el-button>
+            <button type="button" class="native-default-button" @click="dialogShow = false">{{ $t('cancel') }}</button>
+            <button type="submit" class="native-primary-button" :disabled="submitting">
+              {{ $t('save') }}
+            </button>
           </div>
-        </div>
+        </form>
       </div>
-    </Teleport>
+    </div>
   </div>
 </template>
 
@@ -246,6 +247,67 @@ onMounted(loadList);
   }
 }
 
+.native-primary-button,
+.native-default-button {
+  min-height: 32px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: opacity .15s, background-color .15s;
+}
+
+.native-primary-button {
+  color: var(--on-accent);
+  background: var(--el-color-primary);
+  border: 1px solid var(--el-color-primary);
+}
+
+.native-primary-button:hover {
+  background: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
+.native-default-button {
+  color: var(--el-text-color-primary);
+  background: transparent;
+  border: 1px solid var(--el-border-color);
+}
+
+.native-default-button:hover {
+  background: rgba(var(--el-color-primary-rgb), .1);
+}
+
+.native-primary-button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.native-text-input {
+  width: 100%;
+  height: 36px;
+  padding: 8px 11px;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.native-text-input::placeholder {
+  color: var(--el-text-color-placeholder);
+}
+
+.native-text-input:focus {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 2px rgba(var(--el-color-primary-rgb), .15);
+}
+
 .table-wrap {
   flex: 1;
   min-height: 0;
@@ -331,8 +393,23 @@ onMounted(loadList);
 }
 
 .contact-modal-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: var(--el-text-color-secondary);
+  background: transparent;
+  border-radius: 5px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.contact-modal-close:hover {
+  color: var(--el-text-color-primary);
+  background: rgba(var(--el-color-primary-rgb), .12);
 }
 
 .contact-modal-footer {

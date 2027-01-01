@@ -420,7 +420,7 @@ const zh = {
     contactCount: '共 {count} 位联系人',
     contactEmpty: '通讯录还是空的，点击「添加联系人」保存常用邮箱',
     contactNoMatch: '没有匹配的联系人',
-    contactEmailPlaceholder: '例如：name@example.com',
+    contactEmailPlaceholder: "例如：name{'@'}example.com",
     contactNamePlaceholder: '可选，例如：张三',
     contactDeleteConfirm: '确定删除联系人「{name}」吗？',
     contactInvalidEmailTip: '请输入正确的邮箱地址',
