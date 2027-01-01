@@ -5,9 +5,11 @@
       <span class="breadcrumb-item">{{ currentFolder?.name || $t(route.meta.title) }}</span>
       <button class="download-client" type="button" :title="$t('downloadClient')" :aria-label="$t('downloadClient')"
               @click="router.push('/download')">
-        <svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true">
-          <path fill="currentColor" d="M4 1h2v3H4zM3 4h4v1H3zM2 5h6v1H2zM1 7h1v2H1zM8 7h1v2H8zM1 9h8v1H1z"/>
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <path fill="currentColor"
+                d="M12 3a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L11 12.6V4a1 1 0 0 1 1-1zM5 18a1 1 0 0 1 1-1h12a1 1 0 1 1 0 2H6a1 1 0 0 1-1-1z"/>
         </svg>
+        <span class="download-client-text">{{ $t('downloadClient') }}</span>
       </button>
     </div>
     <div class="writer-box">
@@ -594,20 +596,39 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   flex-shrink: 0;
-  width: 30px;
   height: 30px;
   margin-left: 10px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--el-text-color-primary);
+  border-radius: 6px;
+  background: var(--el-color-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color .2s, color .2s;
+  transition: background-color .2s;
 
   &:hover {
-    background: var(--search-hit-background);
-    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-3);
+  }
+
+  &:active {
+    background: var(--el-color-primary-dark-2);
+  }
+
+  .download-client-text {
+    line-height: 1;
+  }
+
+  @media (max-width: 599px) {
+    padding: 0 10px;
+
+    .download-client-text {
+      display: none;
+    }
   }
 }
 
