@@ -81,15 +81,15 @@ function changeDark(nextIsDark) {
   display: flex;
   aspect-ratio: 1.6;
   overflow: hidden;
-  border: 1px solid #dfe1e5;
+  border: 1px solid rgba(76,175,80,.45);
   border-radius: 4px;
-  background: #ffffff;
+  background: #05070a;
 
   i {
     display: block;
     height: 6px;
     border-radius: 2px;
-    background: #e2e4e8;
+    background: #1c2b21;
   }
 
   .preview-sidebar {
@@ -98,10 +98,10 @@ function changeDark(nextIsDark) {
     gap: 8px;
     width: 28%;
     padding: 12px 6px;
-    background: #f0f1f3;
+    background: #0b1a10;
 
     i:first-child {
-      background: #91caff;
+      background: #4CAF50;
     }
   }
 
@@ -118,18 +118,18 @@ function changeDark(nextIsDark) {
   }
 
   &.preview-dark {
-    background: #202124;
-    border-color: #45474b;
+    background: #08050f;
+    border-color: rgba(123,47,190,.45);
 
     i {
-      background: #505359;
+      background: #241636;
     }
 
     .preview-sidebar {
-      background: #303236;
+      background: #170b26;
 
       i:first-child {
-        background: #409eff;
+        background: #7B2FBE;
       }
     }
   }
