@@ -74,15 +74,17 @@
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogShow" :title="editing ? $t('contactEdit') : $t('contactAdd')" width="420px">
-      <el-form label-position="top" @submit.prevent="submit">
-        <el-form-item :label="$t('contactEmail')" required>
+    <el-dialog v-model="dialogShow" :title="editing ? $t('contactEdit') : $t('contactAdd')" width="460px">
+      <div class="contact-form">
+        <div class="contact-field">
+          <label class="field-label">{{ $t('contactEmail') }} <span class="required-star">*</span></label>
           <el-input v-model="form.email" :placeholder="$t('contactEmailPlaceholder')" />
-        </el-form-item>
-        <el-form-item :label="$t('contactName')">
+        </div>
+        <div class="contact-field">
+          <label class="field-label">{{ $t('contactName') }}</label>
           <el-input v-model="form.name" :placeholder="$t('contactNamePlaceholder')" />
-        </el-form-item>
-      </el-form>
+        </div>
+      </div>
       <template #footer>
         <el-button @click="dialogShow = false">{{ $t('cancel') }}</el-button>
         <el-button type="primary" :loading="submitting" @click="submit">{{ $t('save') }}</el-button>
@@ -285,5 +287,24 @@ onMounted(loadList);
     color: var(--el-color-primary);
     opacity: .65;
   }
+}
+
+.contact-form {
+  padding: 4px 2px;
+}
+
+.contact-field + .contact-field {
+  margin-top: 16px;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: var(--el-text-color-regular);
+}
+
+.required-star {
+  color: var(--el-color-danger);
 }
 </style>
