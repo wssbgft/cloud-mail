@@ -252,25 +252,20 @@ let readyTimer
 let sweptOnce = false
 
 /**
- * 等遮罩淡出且页面文字真正渲染后再编排。
+ * 等页面内容真正渲染后再编排。
  * 用 MutationObserver 等 DOM 内容出现，而不是固定短超时：首次加载时
- * removeLoading() 远早于 .layout 挂载，固定超时会先触发一次「空编排」，
- * 之后内容出现也不会再播，用户就会看到「刚进入没有动画」。
+ * removeLoading()（应用就绪通知）远早于 .layout 挂载，固定超时会先触发
+ * 一次「空编排」，之后内容出现也不会再播，用户就会看到「刚进入没有动画」。
  */
 export function playPageEnterWhenReady() {
   readyObserver?.disconnect()
   clearTimeout(readyTimer)
   let done = false
-  const started = Date.now()
 
-  const attempt = (ignoreVeil = false) => {
+  const attempt = () => {
     if (done) return true
     const root = rootOf()
-    const veil = document.getElementById('loading-first')
-    // 遮罩仍不透明时不要播放：否则动画会在遮罩下白白播完
-    const veilGone = ignoreVeil || !veil
-      || veil.classList.contains('loading-hide') || veil.classList.contains('loading-none')
-    if (!veilGone || !root || textLen(root) < 20) return false
+    if (!root || textLen(root) < 20) return false
     done = true
     readyObserver?.disconnect()
     clearTimeout(readyTimer)
@@ -285,15 +280,12 @@ export function playPageEnterWhenReady() {
 
   if (attempt()) return
 
-  readyObserver = new MutationObserver(() => {
-    // 3s 后连遮罩条件一起忽略，避免遮罩异常残留时永远不播
-    attempt(Date.now() - started > 3000)
-  })
+  readyObserver = new MutationObserver(attempt)
   readyObserver.observe(document.body || document.documentElement, { childList: true, subtree: true })
 
   // 绝对兜底：只在真的就绪时播，绝不空播
   readyTimer = setTimeout(() => {
     readyObserver?.disconnect()
-    attempt(true)
+    attempt()
   }, 6000)
 }

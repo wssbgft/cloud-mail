@@ -25,16 +25,18 @@
     window.__APP_BOOTED__ = false;
     (function () {
       var shown = false;
+      // 首屏加载页已移除，仅在启动失败时才动态创建提示层（正常访问不会出现）
       function diag(title, detail) {
         if (shown || window.__APP_BOOTED__) return;
         shown = true;
         try {
-          var box = document.querySelector('#loading-first .loading-icon');
-          if (!box) return;
+          var box = document.createElement('div');
+          box.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;background:#04060a;';
           var t = document.createElement('div');
-          t.style.cssText = 'margin-top:14px;max-width:86vw;font-size:12px;line-height:1.7;color:#ff8f8f;text-align:center;white-space:pre-wrap;word-break:break-all;';
+          t.style.cssText = 'max-width:86vw;font-size:12px;line-height:1.7;color:#ff8f8f;text-align:center;white-space:pre-wrap;word-break:break-all;';
           t.textContent = title + (detail ? '\n' + detail : '');
           box.appendChild(t);
+          (document.body || document.documentElement).appendChild(box);
         } catch (e) { }
       }
       window.addEventListener('error', function (e) {
@@ -73,111 +75,8 @@
   html.dark {
     background: #08050f;
   }
-  #loading-first {
-    position: fixed;
-    left: 0;
-    top: 0;
-    height: 100%;
-    width: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 500;
-    background: var(--el-bg-color);
-  }
-
-  .loading-hide {
-    pointer-events: none;
-    opacity: 0;
-  }
-
-  .loading-icon {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-  }
-
-  .loading-image {
-    width: 70px;
-    height: 70px;
-    object-fit: contain;
-  }
-
-  .loading-progress {
-    position: relative;
-    width: 64px;
-    height: 4px;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgba(64, 158, 255, 0.18);
-  }
-
-  .loading-progress::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-    background: #409EFF;
-    transform: scaleX(0);
-    transform-origin: left center;
-    animation: loading-progress-grow 2.4s linear forwards;
-  }
-
-  .loading-progress::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    width: 24px;
-    height: 100%;
-    border-radius: inherit;
-    background: rgba(64, 158, 255, 0.45);
-    filter: blur(4px);
-    transform: translateX(-24px);
-    animation: loading-progress-peg 2.4s linear forwards;
-  }
-
-  .loading-complete .loading-progress::before {
-    animation: none;
-    transform: scaleX(1);
-    transition: transform 200ms linear;
-  }
-
-  .loading-complete .loading-progress::after {
-    animation: none;
-    transform: translateX(60px);
-    transition: transform 200ms linear;
-  }
-
-  @keyframes loading-progress-grow {
-    0% {
-      transform: scaleX(0);
-    }
-    100% {
-      transform: scaleX(1);
-    }
-  }
-
-  @keyframes loading-progress-peg {
-    0% {
-      transform: translateX(-24px);
-    }
-    100% {
-      transform: translateX(60px);
-    }
-  }
 </style>
 <body>
-<div id="loading-first" >
-  <div class="loading-icon">
-    <img class="loading-image" src="/mail-pwa.png" alt="Cloud Mail">
-    <div class="loading-progress" aria-hidden="true"></div>
-  </div>
-</div>
 <div id="app"></div>
 <script type="module" src="/src/main.js"></script>
 </body>
