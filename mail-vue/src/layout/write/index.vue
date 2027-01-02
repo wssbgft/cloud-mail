@@ -1,5 +1,5 @@
 <template>
-  <div class="send" v-show="show">
+  <div class="send" v-if="mounted" v-show="show">
     <div class="write-box">
       <div class="title">
         <div class="title-left">
@@ -163,7 +163,7 @@
 </template>
 <script setup>
 import tinyEditor from '@/components/tiny-editor/index.vue'
-import {h, nextTick, onMounted, onUnmounted, reactive, ref, toRaw, computed} from "vue";
+import {h, nextTick, onMounted, onUnmounted, reactive, ref, toRaw, computed, watch} from "vue";
 import {Icon} from "@iconify/vue";
 import {useUserStore} from "@/store/user.js";
 import {emailSend} from "@/request/email.js";
@@ -200,9 +200,13 @@ const draftStore = userDraftStore()
 const settingStore = useSettingStore()
 const emailStore = useEmailStore();
 const accountStore = useAccountStore()
-const editor = ref({})
+const editor = ref(null)
 const userStore = useUserStore();
 const show = ref(false);
+// 延迟挂载：写信窗口（含 TinyMCE 编辑器）首次打开才渲染，
+// 避免每次刷新都在后台加载并初始化编辑器拖慢首屏
+const mounted = ref(false);
+watch(show, v => { if (v) mounted.value = true; });
 const percent = ref(0)
 let percentMessage = null
 let sending = false
@@ -529,7 +533,7 @@ async function sendEmail() {
     return
   }
 
-  form.content = editor.value.getContent();
+  form.content = editor.value?.getContent?.() || '';
 
   if (!form.content) {
     ElMessage({
@@ -651,7 +655,7 @@ function resetForm() {
   backReply.subject = ''
   backReply.receiveEmail = []
   backReply.sendType = ''
-  editor.value.clearEditor()
+  editor.value?.clearEditor?.()
 }
 
 function change(content, text) {
@@ -679,7 +683,7 @@ function openForward(email) {
     open()
 
     nextTick(() => {
-      backReply.content = editor.value.getContent()
+      backReply.content = editor.value?.getContent?.() || ''
       backReply.subject = form.subject
       backReply.receiveEmail = form.receiveEmail
       backReply.sendType = form.sendType
@@ -720,7 +724,7 @@ function openReply(email) {
     open()
 
     nextTick(() => {
-      backReply.content = editor.value.getContent()
+      backReply.content = editor.value?.getContent?.() || ''
       backReply.subject = form.subject
       backReply.receiveEmail = form.receiveEmail
       backReply.sendType = form.sendType
@@ -749,7 +753,7 @@ function open() {
   }
   show.value = true;
   loadSavedContacts()
-  editor.value.focus()
+  nextTick(() => editor.value?.focus?.())
 }
 
 function openWithRecipients(emails) {
@@ -774,7 +778,7 @@ function openDraft(draft) {
   defValue.value = ''
   setTimeout(() => defValue.value = form.content)
   show.value = true;
-  editor.value.focus()
+  nextTick(() => editor.value?.focus?.())
 }
 
 const handleKeyDown = (event) => {
@@ -796,7 +800,7 @@ function close() {
   closeOpenSuggest();
 
   if (!form.content) {
-    form.content = editor.value.getContent();
+    form.content = editor.value?.getContent?.() || '';
   }
 
   if (form.draftId) {
@@ -814,7 +818,7 @@ function close() {
 
   if (backReply.sendType === 'reply' || backReply.sendType === 'forward') {
     let subjectFlag = form.subject === backReply.subject
-    let contentFlag = editor.value.getContent() === backReply.content
+    let contentFlag = (editor.value?.getContent?.() || '') === backReply.content
     let receiveFlag = form.receiveEmail.length === 1 && form.receiveEmail[0] === backReply.receiveEmail[0]
     if (backReply.sendType === 'forward' && form.receiveEmail.length === 0) {
       receiveFlag = true;

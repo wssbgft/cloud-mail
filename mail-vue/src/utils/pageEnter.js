@@ -256,50 +256,80 @@ export function playPageEnter() {
   const uiSet = new Set()
   const btnSet = new Set()
 
+  // 预筛（减少逐元素样式/布局读取，刷新瞬间的长任务主要来自这里）：
+  //  - 左边栏子树：按钮与界面块跳过（文字保持原有行为）
+  //  - 类按钮一次查出，只保留最内层；记下按钮的祖先容器，包着按钮的界面块不整体飞
+  const asideNodes = new Set(root.querySelectorAll('aside, aside *, .aside, .aside *, .el-aside, .el-aside *'))
+  const btnMatches = []
+  for (const b of root.querySelectorAll(BTN_SELECTOR)) {
+    if (!asideNodes.has(b)) btnMatches.push(b)
+  }
+  const btnAncestors = new Set()
+  for (const b of btnMatches) {
+    let p = b.parentElement
+    let d = 0
+    while (p && p !== root && d < 12) {
+      btnAncestors.add(p)
+      p = p.parentElement
+      d++
+    }
+  }
+  const btnAll = new Set()
+  for (const b of btnMatches) if (!btnAncestors.has(b)) btnAll.add(b)
+
   for (const el of root.querySelectorAll('*')) {
-    const btnLike = isBtnLike(el)
-    if (!btnLike && (!(el instanceof HTMLElement) || SKIP_TAGS.has(el.tagName.toLowerCase()))) continue
-
-    // 每个元素只解析一次样式，避免大量 getComputedStyle 造成切页瞬间的长任务
-    const cs = getComputedStyle(el)
-    if (!visible(el, cs)) continue
-
-    if (btnLike) {
-      // 类按钮单独成组：先扩成按钮形状再让内部文字飞入，不再按普通文字/界面块处理
-      if (btns.length >= MAX_BTN) continue
-      if (inAside(el)) continue
-      // 只要最内层的按钮本体（外层包装容器也让给内部按钮演）
-      if (el.querySelector && el.querySelector(BTN_SELECTOR)) continue
-      if (ancestorCount(el, btnSet, root) > 0 || ancestorCount(el, textSet, root) > 0
-        || ancestorCount(el, uiSet, root) > 0) continue
-      btns.push({ el })
-      btnSet.add(el)
-      continue
+    const isBtn = btnAll.has(el)
+    if (!isBtn) {
+      if (!(el instanceof HTMLElement)) continue
+      if (SKIP_TAGS.has(el.tagName.toLowerCase())) continue
     }
 
-    if (cs.display === 'inline') continue // inline 元素 transform 无效
-    const tag = el.tagName.toLowerCase()
+    // 先用文本/结构粗分类：带文字的普通容器（既非文字叶子也非空界面块）
+    // 直接跳过，不再对它调用 getComputedStyle / getBoundingClientRect
+    const kids = el.children.length
     const ownText = (el.textContent || '').trim()
-    const leafText = el.children.length === 0 && ownText.length > 0
-    const tagText = TEXT_TAGS.has(tag) && el.children.length <= 2
-      && ownText.length > 0 && ownText.length <= 40
-    const isText = leafText || tagText
+    let kind = 0 // 1 = 文字，2 = 界面块
+    if (!isBtn) {
+      const tag = el.tagName.toLowerCase()
+      const leafText = kids === 0 && ownText.length > 0
+      const tagText = TEXT_TAGS.has(tag) && kids <= 2 && ownText.length > 0 && ownText.length <= 40
+      if (leafText || tagText) kind = 1
+      else if (ownText.length === 0) kind = 2
+      if (!kind) continue
+    }
 
-    if (isText) {
+    let depth = 0
+    if (isBtn) {
+      // 类按钮单独成组：先扩成按钮形状再让内部文字飞入，不再按普通文字/界面块处理
+      if (btns.length >= MAX_BTN) continue
+      if (ancestorCount(el, btnSet, root) > 0 || ancestorCount(el, textSet, root) > 0
+        || ancestorCount(el, uiSet, root) > 0) continue
+    } else if (kind === 1) {
       // 文字之间不嵌套、文字不在界面块/按钮内，避免 transform 叠加把方向带偏
       if (texts.length >= MAX_TEXT) continue
       if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, uiSet, root) > 0
         || ancestorCount(el, btnSet, root) > 0) continue
+    } else {
+      // 左边栏及其后代不参与界面飞入（左边栏保持静止）
+      if (uis.length >= MAX_UI || asideNodes.has(el)) continue
+      // 不含已选文字块/按钮；界面块最多嵌套 3 层，避免位移叠加过远
+      if (btnAncestors.has(el)) continue
+      depth = ancestorCount(el, uiSet, root)
+      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, btnSet, root) > 0 || depth >= 3) continue
+    }
+
+    // 只有真正可能入选的元素才解析样式与尺寸
+    const cs = getComputedStyle(el)
+    if (!isBtn && cs.display === 'inline') continue // inline 元素 transform 无效
+    if (!visible(el, cs)) continue
+
+    if (isBtn) {
+      btns.push({ el })
+      btnSet.add(el)
+    } else if (kind === 1) {
       texts.push(el)
       textSet.add(el)
-    } else if (ownText.length === 0 && uis.length < MAX_UI) {
-      // 左边栏及其后代不参与界面飞入（左边栏保持静止）
-      if (inAside(el)) continue
-      // 不含已选文字块/按钮；界面块最多嵌套 3 层，避免位移叠加过远
-      const depth = ancestorCount(el, uiSet, root)
-      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, btnSet, root) > 0 || depth >= 3) continue
-      // 包着按钮的容器不整体飞，让按钮自己演（否则父子 transform 叠加会走形）
-      if (el.querySelector && el.querySelector(BTN_SELECTOR)) continue
+    } else {
       uis.push({ el, depth })
       uiSet.add(el)
     }
@@ -475,12 +505,16 @@ export function playPageEnterWhenReady() {
   idleWaiters.clear()
   let done = false
 
+  let attemptTimer = 0
+  let lastAttempt = 0
   const stop = () => {
     done = true
     readyObserver?.disconnect()
     clearTimeout(idleTimer)
     clearTimeout(verifyTimer)
     clearTimeout(fallbackTimer)
+    clearTimeout(attemptTimer)
+    attemptTimer = 0
     idleWaiters.clear()
   }
 
@@ -524,12 +558,32 @@ export function playPageEnterWhenReady() {
 
   const attempt = () => {
     if (done) return false
+    // 数据还在加载（闸门关闭）：直接返回，不再做 DOM 读取与文本统计，
+    // 避免加载期间每次 DOM 变动都全量读 textContent 造成卡顿
+    if (pendingLoads > 0) return false
     const root = rootOf()
     if (!root || textLen(root) < 20) return false
-    // 数据还在加载：继续等，绝不先给骨架/壳子播动画
-    if (pendingLoads > 0) return false
     armVerify()
     return true
+  }
+
+  // 加载期间 DOM 变动很频繁：对 attempt 做 80ms 节流（前沿 + 末尾补一次），
+  // 不再每个 MutationObserver 回调都做一次根查询 + 全量文本统计
+  const scheduleAttempt = () => {
+    if (done) return
+    const now = performance.now()
+    if (now - lastAttempt >= 80) {
+      lastAttempt = now
+      attempt()
+      return
+    }
+    if (attemptTimer) return
+    attemptTimer = setTimeout(() => {
+      attemptTimer = 0
+      if (done) return
+      lastAttempt = performance.now()
+      attempt()
+    }, 80)
   }
 
   // 首次进入：页面上可能已有按钮先于观察器渲染出来，先统一置为「点」态。
@@ -544,7 +598,7 @@ export function playPageEnterWhenReady() {
         }
       }
     }
-    attempt()
+    scheduleAttempt()
   }
   readyObserver = new MutationObserver(readyMutations)
   // 也监听 characterData：Vue 可能先建好空骨架、再填充文本，
@@ -571,5 +625,5 @@ export function playPageEnterWhenReady() {
   }
   fallbackTimer = setTimeout(fallback, 5000)
 
-  attempt()
+  scheduleAttempt()
 }

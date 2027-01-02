@@ -48,8 +48,12 @@ onBeforeUnmount(() => {
 });
 
 watch(() => props.defValue, (newValue) => {
-  if (editor.value && editor.value.getContent() !== newValue) {
-    editor.value.setContent(newValue);
+  if (editor.value) {
+    if (editor.value.getContent() !== newValue) {
+      editor.value.setContent(newValue);
+    }
+  } else {
+    pendingContent = newValue;
   }
 });
 
@@ -66,9 +70,15 @@ const language = computed(() => {
   return 'en'
 })
 
+// 编辑器初始化是异步的（TinyMCE 首次打开写信时才加载）：初始化完成前先暂存内容和聚焦请求
+let pendingContent = null;
+let wantsFocus = false;
+
 function clearEditor() {
   if (editor.value) {
     editor.value.setContent('');
+  } else {
+    pendingContent = '';
   }
 }
 
@@ -113,8 +123,13 @@ function initEditor() {
     setup: (ed) => {
       editor.value = ed;
       ed.on('init', () => {
-        ed.setContent(props.defValue);
+        ed.setContent(pendingContent !== null ? pendingContent : props.defValue);
+        pendingContent = null;
         isInitialized.value = true;
+        if (wantsFocus) {
+          wantsFocus = false;
+          ed.focus();
+        }
       });
       ed.on('input change', () => {
         const content = ed.getContent();
@@ -158,13 +173,19 @@ function initEditor() {
 }
 
 function focus() {
-  nextTick(() => {
-    editor.value.focus()
-  })
+  if (editor.value) {
+    editor.value.focus();
+    return;
+  }
+  // TinyMCE 还在加载：记下请求，初始化完成后聚焦
+  wantsFocus = true;
 }
 
 function getContent() {
-  return editor.value.getContent()
+  if (editor.value) {
+    return editor.value.getContent();
+  }
+  return pendingContent !== null ? pendingContent : (props.defValue || '');
 }
 
 

@@ -36,6 +36,21 @@ async function bootstrap() {
     window.__APP_BOOTED__ = true;
     // 首次进入页面即播放「文字逐条从下滑出、界面从右飞出」编排
     playPageEnterWhenReady();
+    // 空闲时预取 TinyMCE 脚本（只缓存不执行），首次打开写信时无需等待下载
+    const prefetchEditor = () => {
+        if (document.querySelector('link[data-prefetch="tinymce"]')) return;
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'script';
+        link.dataset.prefetch = 'tinymce';
+        link.href = '/tinymce/tinymce.min.js';
+        document.head.appendChild(link);
+    };
+    if ('requestIdleCallback' in window) {
+        requestIdleCallback(prefetchEditor, {timeout: 4000});
+    } else {
+        setTimeout(prefetchEditor, 3000);
+    }
 }
 
 bootstrap();
