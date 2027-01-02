@@ -3,6 +3,11 @@
  * 每次进入页面（含首次加载、路由切换）把页面内元素分成两类并逐条播放：
  *   - 文字元素：一条条从下方滑出
  *   - 界面元素（非文字）：从右侧飞出
+ *
+ * 关键约束：两类元素不能互为祖先/后代，否则父级 transform 会带着子元素一起
+ * 位移，文字的「从下滑出」会被界面块的「从右飞出」带成斜向飞入。
+ * 因此界面块只取不含可见文字的装饰/布局容器，文字只取文本叶子且不嵌套。
+ *
  * 用 class + CSS 变量 --pe-delay 控制，不改动 DOM 结构，不影响 keep-alive 缓存。
  */
 const TEXT_TAGS = new Set([
@@ -14,9 +19,9 @@ const SKIP_TAGS = new Set([
   'input', 'textarea', 'select', 'option', 'video', 'audio'
 ])
 const MAX_TEXT = 26
-const MAX_UI = 18
+const MAX_UI = 24
 const TEXT_STEP = 60
-const UI_STEP = 90
+const UI_STEP = 70
 const TEXT_START = 120
 
 let clearTimer
@@ -57,23 +62,31 @@ export function playPageEnter() {
 
   const texts = []
   const uis = []
+  const textAncestors = []
+
   for (const el of root.querySelectorAll('*')) {
     if (!(el instanceof HTMLElement)) continue
     const tag = el.tagName.toLowerCase()
     if (SKIP_TAGS.has(tag) || !visible(el)) continue
 
-    const leafText = el.children.length === 0 && el.textContent.trim().length > 0
-    // 文字类以文本标签 / 纯文本叶子为准；容器即使含直接文本也算「界面」，
-    // 否则大量卡片、面板会被误判成文字，界面从右飞出的元素太少。
-    const isText = leafText || (TEXT_TAGS.has(tag) && el.children.length <= 2)
+    const cs = getComputedStyle(el)
+    const ownText = (el.textContent || '').trim()
+    const leafText = el.children.length === 0 && ownText.length > 0
+    // 文字标签里带少量子节点的也算一条文字（如 label 内包一个 span）
+    const tagText = TEXT_TAGS.has(tag) && el.children.length <= 2
+      && ownText.length > 0 && ownText.length <= 40
+    const isText = (leafText || tagText) && cs.display !== 'inline'
 
     if (isText) {
-      if (texts.length < MAX_TEXT) texts.push(el)
-    } else {
-      // 取靠近根的三层界面块，避免深层嵌套 transform 叠加导致元素飞得过远
-      const p = el.parentElement
-      const near = p === root || p?.parentElement === root || p?.parentElement?.parentElement === root
-      if (near && uis.length < MAX_UI) uis.push(el)
+      // 已选文字元素的后代不再参与，避免嵌套 transform 叠加成双倍位移
+      if (textAncestors.some(a => a.contains(el))) continue
+      // 界面块不含文字，理论上不会成为文字的祖先；此处再兜底一次
+      if (uis.some(u => u.contains(el))) continue
+      if (texts.length < MAX_TEXT) { texts.push(el); textAncestors.push(el) }
+    } else if (ownText.length <= 2 && uis.length < MAX_UI
+      && !textAncestors.some(a => a.contains(el))) {
+      // 只让不含可见文字、且不属于已选文字块的界面元素从右飞入
+      uis.push(el)
     }
     if (texts.length >= MAX_TEXT && uis.length >= MAX_UI) break
   }
@@ -87,19 +100,27 @@ export function playPageEnter() {
     el.style.setProperty('--pe-delay', `${TEXT_START + i * TEXT_STEP}ms`)
   })
 
-  clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 900)
+  clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 1000)
 }
 
-/** 首次加载：不等路由导航确认，页面根一出现就播放编排，避免「刚进去没动画」 */
+/** 等页面内容真正渲染且 DOM 稳定后再编排，避免首次进入只排到空壳元素 */
 export function playPageEnterWhenReady() {
-  let tries = 0
+  let lastSig = ''
+  let stable = 0
+  const started = Date.now()
   const tick = () => {
     const root = document.querySelector('.page-view') || document.querySelector('#app > *')
-    if (root && root.children.length > 0) {
-      playPageEnter()
+    const n = root ? root.querySelectorAll('*').length : 0
+    const len = root ? (root.textContent || '').trim().length : 0
+    const sig = `${n}:${len}`
+    stable = sig === lastSig && sig ? stable + 1 : 0
+    lastSig = sig
+    const ready = n >= 10 && len >= 30 && stable >= 2
+    if (ready || Date.now() - started > 2500) {
+      requestAnimationFrame(() => requestAnimationFrame(playPageEnter))
       return
     }
-    if (++tries < 60) setTimeout(tick, 50)
+    setTimeout(tick, 60)
   }
   tick()
 }

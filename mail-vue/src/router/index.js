@@ -6,7 +6,7 @@ import {cvtR2Url} from "@/utils/convert.js";
 
 import {useEmailStore} from '@/store/email.js'
 import {removeLoading} from '@/utils/loading.js'
-import {playPageEnter} from '@/utils/pageEnter.js'
+import {playPageEnterWhenReady} from '@/utils/pageEnter.js'
 
 const routes = [
     {
@@ -231,10 +231,10 @@ router.afterEach((to) => {
         uiStore.asideShow = false
     }
 
-    // 页面进入动画编排：后续切换在导航确认后播放；
-    // 首次加载由 main.js 的 playPageEnterWhenReady() 在挂载后尽早触发。
+    // 页面进入动画编排：首次加载由 main.js 触发；后续切换等页面内容
+    // 渲染稳定后再编排，避免只排到空壳元素、文字被漏掉。
     const isFirst = first
-    if (!isFirst) setTimeout(() => playPageEnter(), 140)
+    if (!isFirst) playPageEnterWhenReady()
 
     first = false
 })
