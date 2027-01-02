@@ -1,8 +1,9 @@
 /**
  * 页面进入动画编排。
- * 每次进入页面（含首次加载、路由切换）把页面内元素分成两类并逐条播放：
+ * 每次进入页面（含首次加载、路由切换）把页面内元素分成三类并逐条播放：
  *   - 文字元素：全部文字，一批批从下方滑出
  *   - 界面元素（非文字）：除左边栏外的全部界面，从右侧飞入
+ *   - 类按钮（含按钮）：先从点扩大成按钮形状，按钮内部文字再从下方飞入
  *
  * 关键约束：两类元素不能互为祖先/后代，否则父级 transform 会带着子元素一起
  * 位移，文字的「从下滑出」会被界面块的「从右飞入」带成斜向飞入。
@@ -31,6 +32,71 @@ const MAX_TEXT_BATCH = 14
 // 界面：整体一起从右飞入，只做轻微错峰，最多 12 档
 const UI_STEP = 40
 const MAX_UI_DELAY_STEPS = 12
+// 类按钮（含按钮）：先从一个点扩大成按钮形状，然后按钮里的文字从下方飞入
+const BTN_SELECTOR = [
+  'button',
+  '[role="button"]',
+  '.el-button',
+  '[class*="-button"]',
+  '.icon-item',
+  'svg.icon',
+  'a.dl-btn',
+  '.back-btn'
+].join(',')
+const MAX_BTN = 60
+const BTN_START = 80
+const BTN_STEP = 45
+const MAX_BTN_DELAY_STEPS = 10
+// 按钮文字晚于按钮本身开始，等形状基本扩开后再飞入
+const BTN_TEXT_DELAY = 280
+const BTN_TEXT_STEP = 45
+
+function isBtnLike(el) {
+  return el.nodeType === 1 && typeof el.matches === 'function' && el.matches(BTN_SELECTOR)
+}
+
+const inAside = el => !!el.closest('aside, .aside, .el-aside')
+
+/** 按钮内的文字从下方飞入：纯文本节点临时包一层 span 承载 transform，元素文字叶子直接加类 */
+function dressBtnText(btn, baseDelay) {
+  let k = 0
+  const dress = el => {
+    el.classList.add('pe-btn-text')
+    el.style.setProperty('--pe-delay', `${baseDelay + k * BTN_TEXT_STEP}ms`)
+    k++
+  }
+  // 直接文本节点（如 <button>确定</button>）
+  for (const n of [...btn.childNodes]) {
+    if (n.nodeType === 3 && n.nodeValue && n.nodeValue.trim()) {
+      const span = document.createElement('span')
+      span.className = 'pe-btn-wrap'
+      n.parentNode.insertBefore(span, n)
+      span.appendChild(n)
+      dress(span)
+    }
+  }
+  // 元素子级里的文字叶子（如 <button><svg/><span>下载客户端</span></button>）
+  for (const child of btn.querySelectorAll('*')) {
+    if (!(child instanceof HTMLElement)) continue
+    if (child.closest('.pe-btn-wrap')) continue
+    if (child.children.length === 0 && (child.textContent || '').trim()) dress(child)
+  }
+}
+
+function applyBtn(btn, delay) {
+  btn.classList.add('pe-btn')
+  btn.style.setProperty('--pe-delay', `${delay}ms`)
+  dressBtnText(btn, delay + BTN_TEXT_DELAY)
+}
+
+function unwrapBtnText() {
+  document.querySelectorAll('.pe-btn-wrap').forEach(span => {
+    const parent = span.parentNode
+    if (!parent) return
+    while (span.firstChild) parent.insertBefore(span.firstChild, span)
+    parent.removeChild(span)
+  })
+}
 
 let clearTimer
 let lastPlay = 0
@@ -95,11 +161,12 @@ export function endContentLoad() {
 
 function clear() {
   runId++
-  document.querySelectorAll('.pe-text,.pe-ui').forEach(el => {
-    el.classList.remove('pe-text', 'pe-ui')
+  document.querySelectorAll('.pe-text,.pe-ui,.pe-btn,.pe-btn-text').forEach(el => {
+    el.classList.remove('pe-text', 'pe-ui', 'pe-btn', 'pe-btn-text')
     el.style.removeProperty('--pe-delay')
     el.style.removeProperty('--pe-x')
   })
+  unwrapBtnText()
   document.body.classList.remove('pe-active')
 }
 
@@ -131,18 +198,34 @@ export function playPageEnter() {
 
   const texts = []
   const uis = []
+  const btns = []
   const textSet = new Set()
   const uiSet = new Set()
+  const btnSet = new Set()
 
   for (const el of root.querySelectorAll('*')) {
-    if (!(el instanceof HTMLElement)) continue
-    const tag = el.tagName.toLowerCase()
-    if (SKIP_TAGS.has(tag)) continue
+    const btnLike = isBtnLike(el)
+    if (!btnLike && (!(el instanceof HTMLElement) || SKIP_TAGS.has(el.tagName.toLowerCase()))) continue
 
     // 每个元素只解析一次样式，避免大量 getComputedStyle 造成切页瞬间的长任务
     const cs = getComputedStyle(el)
     if (!visible(el, cs)) continue
+
+    if (btnLike) {
+      // 类按钮单独成组：先扩成按钮形状再让内部文字飞入，不再按普通文字/界面块处理
+      if (btns.length >= MAX_BTN) continue
+      if (inAside(el)) continue
+      // 只要最内层的按钮本体（外层包装容器也让给内部按钮演）
+      if (el.querySelector && el.querySelector(BTN_SELECTOR)) continue
+      if (ancestorCount(el, btnSet, root) > 0 || ancestorCount(el, textSet, root) > 0
+        || ancestorCount(el, uiSet, root) > 0) continue
+      btns.push({ el })
+      btnSet.add(el)
+      continue
+    }
+
     if (cs.display === 'inline') continue // inline 元素 transform 无效
+    const tag = el.tagName.toLowerCase()
     const ownText = (el.textContent || '').trim()
     const leafText = el.children.length === 0 && ownText.length > 0
     const tagText = TEXT_TAGS.has(tag) && el.children.length <= 2
@@ -150,17 +233,20 @@ export function playPageEnter() {
     const isText = leafText || tagText
 
     if (isText) {
-      // 文字之间不嵌套、文字不在界面块内，避免 transform 叠加把方向带偏
+      // 文字之间不嵌套、文字不在界面块/按钮内，避免 transform 叠加把方向带偏
       if (texts.length >= MAX_TEXT) continue
-      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, uiSet, root) > 0) continue
+      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, uiSet, root) > 0
+        || ancestorCount(el, btnSet, root) > 0) continue
       texts.push(el)
       textSet.add(el)
     } else if (ownText.length === 0 && uis.length < MAX_UI) {
       // 左边栏及其后代不参与界面飞入（左边栏保持静止）
-      if (el.closest('aside, .aside, .el-aside')) continue
-      // 不含已选文字块；界面块最多嵌套 3 层，避免位移叠加过远
+      if (inAside(el)) continue
+      // 不含已选文字块/按钮；界面块最多嵌套 3 层，避免位移叠加过远
       const depth = ancestorCount(el, uiSet, root)
-      if (ancestorCount(el, textSet, root) > 0 || depth >= 3) continue
+      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, btnSet, root) > 0 || depth >= 3) continue
+      // 包着按钮的容器不整体飞，让按钮自己演（否则父子 transform 叠加会走形）
+      if (el.querySelector && el.querySelector(BTN_SELECTOR)) continue
       uis.push({ el, depth })
       uiSet.add(el)
     }
@@ -173,6 +259,10 @@ export function playPageEnter() {
   texts.forEach((el, i) => jobs.push(() => {
     el.classList.add('pe-text')
     el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
+  }))
+  // 类按钮：先扩大成按钮形状，再把内部文字从下方送进来
+  btns.forEach(({ el }, i) => jobs.push(() => {
+    applyBtn(el, BTN_START + Math.min(i, MAX_BTN_DELAY_STEPS) * BTN_STEP)
   }))
   uis.forEach(({ el, depth }, i) => jobs.push(() => {
     el.classList.add('pe-ui')
@@ -190,7 +280,10 @@ export function playPageEnter() {
 
   const lastText = texts.length ? textDelay(texts.length - 1) : 0
   const lastUi = uis.length ? Math.min(uis.length - 1, MAX_UI_DELAY_STEPS) * UI_STEP : 0
-  clearTimer = setTimeout(clear, Math.max(lastText, lastUi) + 1000)
+  const lastBtn = btns.length
+    ? BTN_START + Math.min(btns.length - 1, MAX_BTN_DELAY_STEPS) * BTN_STEP + BTN_TEXT_DELAY + BTN_TEXT_STEP
+    : 0
+  clearTimer = setTimeout(clear, Math.max(lastText, lastUi, lastBtn) + 1000)
 }
 
 /**
@@ -226,18 +319,45 @@ function watchNewNodes(root) {
     freshTimer = setTimeout(() => {
       const freshText = []
       const freshUI = []
+      const freshBtn = []
+      // 已按按钮处理（含内部文字）的节点子树，避免再被文字/界面块重复挑中
+      const skip = new WeakSet()
+      const skipped = el => {
+        let p = el
+        while (p && p !== root) {
+          if (skip.has(p)) return true
+          p = p.parentElement
+        }
+        return false
+      }
+      const markSubtree = el => {
+        skip.add(el)
+        if (el.querySelectorAll) for (const c of el.querySelectorAll('*')) skip.add(c)
+      }
       const check = el => {
-        if (seen.has(el) || !(el instanceof HTMLElement)) return
+        if (seen.has(el) || skipped(el) || !(el instanceof HTMLElement || el instanceof SVGElement)) return
         seen.add(el)
+        const btnLike = isBtnLike(el)
+        if (!btnLike && !(el instanceof HTMLElement)) return
         const cs = getComputedStyle(el)
-        if (cs.display === 'inline' || !visible(el, cs)) return
-        if (el.closest('.pe-text,.pe-ui')) return
+        if (!visible(el, cs)) return
+        if (btnLike) {
+          if (freshBtn.length < MAX_BTN && !inAside(el)
+            && !(el.querySelector && el.querySelector(BTN_SELECTOR))
+            && !el.closest('.pe-text,.pe-ui,.pe-btn')) {
+            freshBtn.push(el)
+            markSubtree(el)
+          }
+          return
+        }
+        if (cs.display === 'inline') return
+        if (el.closest('.pe-text,.pe-ui,.pe-btn')) return
         const ownText = (el.textContent || '').trim()
         if (el.children.length === 0 && ownText) {
           if (freshText.length < MAX_TEXT) freshText.push(el)
-        } else if (ownText.length === 0 && !el.closest('aside, .aside, .el-aside')) {
+        } else if (ownText.length === 0 && !inAside(el)) {
           // 数据到达后 Vue 重建的界面块也要从右飞入，否则首屏「界面直接冒出来」
-          if (freshUI.length < MAX_UI) freshUI.push(el)
+          if (freshUI.length < MAX_UI && !(el.querySelector && el.querySelector(BTN_SELECTOR))) freshUI.push(el)
         }
       }
       for (const node of pending) {
@@ -247,13 +367,14 @@ function watchNewNodes(root) {
         }
       }
       pending.clear()
-      if (!freshText.length && !freshUI.length) return
+      if (!freshText.length && !freshUI.length && !freshBtn.length) return
       freshText.forEach((el, i) => {
         el.classList.add('pe-text')
         el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
       })
-      // 界面块不能包住刚补播的文字，否则父级 transform 会把文字一起横向拖走
-      freshUI.filter(el => !el.querySelector('.pe-text')).forEach((el, i) => {
+      freshBtn.forEach((el, i) => applyBtn(el, BTN_START + Math.min(i, MAX_BTN_DELAY_STEPS) * BTN_STEP))
+      // 界面块不能包住刚补播的文字/按钮，否则父级 transform 会把它们一起横向拖走
+      freshUI.filter(el => !el.querySelector('.pe-text,.pe-btn')).forEach((el, i) => {
         el.classList.add('pe-ui')
         el.style.setProperty('--pe-delay', `${Math.min(i, MAX_UI_DELAY_STEPS) * UI_STEP}ms`)
         el.style.setProperty('--pe-x', '100px')
