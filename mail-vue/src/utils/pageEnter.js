@@ -73,6 +73,26 @@ function textDelay(i) {
 
 let runId = 0
 
+// ---- 首屏内容加载闸门 ----
+// 收件箱列表等数据是异步拉的：若不等数据渲染进 DOM 就编排，动画会先播在骨架/壳子上，
+// 列表回来时动画已结束（或被替换掉），用户看到的就是「刚进去文字动画被卡掉」。
+// 内容组件开始拉取首屏数据时 beginContentLoad()，渲染完成时 endContentLoad()；
+// 编排在闸门关闭期间一律不启动，等闸门打开再播。
+let pendingLoads = 0
+const idleWaiters = new Set()
+
+export function beginContentLoad() {
+  pendingLoads++
+}
+
+export function endContentLoad() {
+  pendingLoads = Math.max(0, pendingLoads - 1)
+  if (pendingLoads !== 0) return
+  const waiters = [...idleWaiters]
+  idleWaiters.clear()
+  waiters.forEach(fn => fn())
+}
+
 function clear() {
   runId++
   document.querySelectorAll('.pe-text,.pe-ui').forEach(el => {
@@ -249,27 +269,35 @@ function watchNewNodes(root) {
 }
 
 let readyObserver
-let readyTimer
+let idleTimer
+let fallbackTimer
 let sweptOnce = false
 
 /**
  * 等页面内容真正渲染后再编排。
- * 用 MutationObserver 等 DOM 内容出现，而不是固定短超时：首次加载时
- * removeLoading()（应用就绪通知）远早于 .layout 挂载，固定超时会先触发
- * 一次「空编排」，之后内容出现也不会再播，用户就会看到「刚进入没有动画」。
+ * 两级等待：
+ *   1) 布局骨架出现且文本足够（MutationObserver，不靠固定短超时）
+ *   2) 页面首屏数据加载闸门打开（如收件箱列表拉取完成并渲染进 DOM）
+ * 只有两级都通过才播放，保证「先加载好收件箱，再飞入」。
  */
 export function playPageEnterWhenReady() {
   readyObserver?.disconnect()
-  clearTimeout(readyTimer)
+  clearTimeout(idleTimer)
+  clearTimeout(fallbackTimer)
+  idleWaiters.clear()
   let done = false
 
   const attempt = () => {
     if (done) return true
     const root = rootOf()
     if (!root || textLen(root) < 20) return false
+    // 数据还在加载：继续等，绝不先给骨架/壳子播动画
+    if (pendingLoads > 0) return false
     done = true
     readyObserver?.disconnect()
-    clearTimeout(readyTimer)
+    clearTimeout(idleTimer)
+    clearTimeout(fallbackTimer)
+    idleWaiters.clear()
     // 与 DOM 出现同一帧启动，让「刚进入」的第一眼就是编排动画；
     // 不用 requestAnimationFrame（后台/无头标签页里 rAF 可能被暂停）
     playPageEnter()
@@ -286,9 +314,27 @@ export function playPageEnterWhenReady() {
   readyObserver.observe(document.body || document.documentElement,
     { childList: true, subtree: true, characterData: true })
 
-  // 绝对兜底：只在真的就绪时播，绝不空播
-  readyTimer = setTimeout(() => {
-    readyObserver?.disconnect()
-    attempt()
-  }, 6000)
+  if (pendingLoads > 0) {
+    // 闸门关闭：数据加载结束后稍等一两帧让列表真正落进 DOM，再开始编排
+    idleWaiters.add(() => {
+      clearTimeout(idleTimer)
+      idleTimer = setTimeout(attempt, 90)
+    })
+  }
+
+  // 兜底：请求异常悬挂时也不能让页面永远没有动画；最多等 ~20s 后强制播放
+  let waited = 0
+  const fallback = () => {
+    if (done) return
+    if (attempt()) return
+    waited += 1500
+    if (waited >= 15000) {
+      pendingLoads = 0
+      readyObserver?.disconnect()
+      attempt()
+      return
+    }
+    fallbackTimer = setTimeout(fallback, 1500)
+  }
+  fallbackTimer = setTimeout(fallback, 5000)
 }

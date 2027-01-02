@@ -283,6 +283,7 @@ import {useEmailStore} from "@/store/email.js";
 import {useUiStore} from "@/store/ui.js";
 import {useSettingStore} from "@/store/setting.js";
 import {sleep} from "@/utils/time-utils.js"
+import {beginContentLoad, endContentLoad} from "@/utils/pageEnter.js"
 import {fromNow} from "@/utils/day.js";
 import {useI18n} from "vue-i18n";
 import {EmailUnreadEnum} from "@/enums/email-enum.js";
@@ -381,6 +382,8 @@ const scrollbarRef = ref(null)
 const isMacOS = /Mac/.test(navigator.platform) && navigator.maxTouchPoints <= 1
 let reqLock = false
 let refreshPending = false
+// 首屏列表加载闸门只开一次：入口动画要等首屏邮件真正渲染出来再播
+let enterGateUsed = false
 let isMobile = ref(innerWidth < 1367)
 let skeletonRows = 0
 const timePaddingRight = ref('');
@@ -888,6 +891,14 @@ function getEmailList(refresh = false) {
 
   reqLock = true
 
+  // 首屏列表数据闸门：首个请求期间挂起入口动画，等列表渲染进 DOM 后再放行，
+  // 避免动画先播在骨架/空列表上、邮件到达时动画已被卡掉
+  const gate = !refresh && !enterGateUsed && firstLoad.value
+  if (gate) {
+    enterGateUsed = true
+    beginContentLoad()
+  }
+
   if (!refresh) {
 
     if (loading.value || noLoading.value) {
@@ -944,6 +955,7 @@ function getEmailList(refresh = false) {
   }).finally(() => {
     loading.value = false
     reqLock = false
+    if (gate) endContentLoad()
     // 请求期间可能已发生删除或恢复。等旧请求结束后合并刷新，避免旧结果覆盖最新状态。
     if (refreshPending) {
       refreshPending = false
