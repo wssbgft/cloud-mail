@@ -616,6 +616,22 @@ body.page-switching .page-view {
         transition: none !important;
         scroll-behavior: auto !important;
     }
+
+    /* 页面切换属于导航反馈，即便系统开启「减少动态效果」也保留轻微淡入，
+       否则整站会完全看不到过渡动画 */
+    .page-enter-active, .page-leave-active {
+        transition: opacity 160ms ease !important;
+    }
+    .page-enter-from, .page-leave-to {
+        transform: none !important;
+    }
+    body.page-switching .page-view {
+        animation: page-view-fade 160ms ease both !important;
+    }
+}
+@keyframes page-view-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 /* 说明：上游 3.7.0 追加的 :root / .dark 主题变量块已移除。
