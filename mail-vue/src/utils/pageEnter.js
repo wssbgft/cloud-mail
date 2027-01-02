@@ -103,22 +103,73 @@ export function playPageEnter() {
   clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 1000)
 }
 
-/** 等页面内容真正渲染且 DOM 稳定后再编排，避免首次进入只排到空壳元素 */
+let bootObserver
+let bootTimer
+let freshTimer
+
+const rootOf = () => document.querySelector('.page-view') || document.querySelector('#app > *')
+
+/** 统计页面里可直接编排的文字叶子数，判断内容是否真的渲染出来了 */
+function countTextLeaves(root) {
+  let n = 0
+  let scanned = 0
+  for (const el of root.querySelectorAll('*')) {
+    if (++scanned > 240) break
+    if (!(el instanceof HTMLElement) || el.children.length) continue
+    if (!(el.textContent || '').trim()) continue
+    if (getComputedStyle(el).display === 'inline') continue
+    if (++n >= 5) break
+  }
+  return n
+}
+
+/** 编排启动后，异步数据才到达的新文字也逐条补上滑入（不重播已有元素、不闪烁） */
+function watchNewText(root) {
+  bootObserver?.disconnect()
+  clearTimeout(bootTimer)
+  clearTimeout(freshTimer)
+  const seen = new WeakSet()
+  root.querySelectorAll('*').forEach(e => seen.add(e))
+  bootObserver = new MutationObserver(() => {
+    clearTimeout(freshTimer)
+    freshTimer = setTimeout(() => {
+      const fresh = []
+      for (const el of root.querySelectorAll('*')) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        if (!(el instanceof HTMLElement) || el.children.length) continue
+        if (!(el.textContent || '').trim()) continue
+        if (getComputedStyle(el).display === 'inline' || !visible(el)) continue
+        if (el.closest('.pe-text,.pe-ui')) continue
+        if (fresh.length < MAX_TEXT) fresh.push(el)
+      }
+      if (!fresh.length) return
+      fresh.forEach((el, i) => {
+        el.classList.add('pe-text')
+        el.style.setProperty('--pe-delay', `${i * TEXT_STEP}ms`)
+      })
+      document.body.classList.add('pe-active')
+      clearTimeout(clearTimer)
+      clearTimer = setTimeout(clear, 1300)
+    }, 100)
+  })
+  bootObserver.observe(root, { childList: true, subtree: true, characterData: true })
+  bootTimer = setTimeout(() => bootObserver?.disconnect(), 3000)
+}
+
+/** 等页面文字真正渲染后再编排，避免首次进入只排到空壳元素 */
 export function playPageEnterWhenReady() {
-  let lastSig = ''
-  let stable = 0
   const started = Date.now()
   const tick = () => {
-    const root = document.querySelector('.page-view') || document.querySelector('#app > *')
-    const n = root ? root.querySelectorAll('*').length : 0
-    const len = root ? (root.textContent || '').trim().length : 0
-    const sig = `${n}:${len}`
-    stable = sig === lastSig && sig ? stable + 1 : 0
-    lastSig = sig
-    const ready = n >= 6 && len >= 12 && stable >= 1
-    if (ready || Date.now() - started > 1500) {
+    const root = rootOf()
+    const ready = root && countTextLeaves(root) >= 5
+    if (ready || Date.now() - started > 2000) {
       // 不用 requestAnimationFrame：后台/无头标签页里 rAF 可能被暂停，导致编排永不启动
-      setTimeout(playPageEnter, 16)
+      setTimeout(() => {
+        playPageEnter()
+        const r = rootOf()
+        if (r) watchNewText(r)
+      }, 16)
       return
     }
     setTimeout(tick, 60)
