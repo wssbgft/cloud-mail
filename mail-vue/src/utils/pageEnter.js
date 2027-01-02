@@ -87,7 +87,7 @@ export function playPageEnter() {
   const root = rootOf() || document.getElementById('app')
   // 页面内容还没渲染出来时绝不「空播」：否则节流状态与 pe-active 被置位、
   // clearTimer 启动，等真正内容出现后反而不会再编排（首次进入没动画的根因）
-  if (!root || countTextLeaves(root) < 3) return
+  if (!root || textLen(root) < 12) return
 
   // 同一路径短时间内重复调用会重播闪烁；换页时不受此限制
   const now = Date.now()
@@ -98,6 +98,14 @@ export function playPageEnter() {
 
   clear()
   clearTimeout(clearTimer)
+
+  // 首次编排时同步放一道主题色扫光，给出明确的「刚进入」视觉信号；
+  // 只做一次，不干扰后续切页由 main/index.vue 管理的 page-switching
+  if (!sweptOnce) {
+    sweptOnce = true
+    document.body.classList.add('page-switching')
+    setTimeout(() => document.body.classList.remove('page-switching'), 900)
+  }
 
   document.body.classList.add('pe-active')
 
@@ -164,18 +172,14 @@ export function playPageEnter() {
   clearTimer = setTimeout(clear, Math.max(lastText, lastUi) + 1000)
 }
 
-/** 统计页面里可直接编排的文字叶子数，判断内容是否真的渲染出来了 */
-function countTextLeaves(root) {
-  let n = 0
-  let scanned = 0
-  for (const el of root.querySelectorAll('*')) {
-    if (++scanned > 240) break
-    if (!(el instanceof HTMLElement) || el.children.length) continue
-    if (!(el.textContent || '').trim()) continue
-    if (getComputedStyle(el).display === 'inline') continue
-    if (++n >= 5) break
-  }
-  return n
+/**
+ * 内容是否真正渲染出来了。
+ * 用整体文本长度，不依赖 DOM 扫描顺序/元素上限：真实页面（已登录、有邮件数据）
+ * 元素上千，前几百个常是布局骨架，若用「前 240 个元素里凑够 N 个文字叶子」
+ * 判就绪会误判成未就绪，导致首次进入永远不编排 → 刚进去没动画。
+ */
+function textLen(root) {
+  return root ? (root.textContent || '').trim().length : 0
 }
 
 /** 编排启动后，异步数据才到达的新文字/新界面块也补上入场（不重播已有元素、不闪烁） */
@@ -245,6 +249,7 @@ function watchNewNodes(root) {
 
 let readyObserver
 let readyTimer
+let sweptOnce = false
 
 /**
  * 等遮罩淡出且页面文字真正渲染后再编排。
@@ -265,7 +270,7 @@ export function playPageEnterWhenReady() {
     // 遮罩仍不透明时不要播放：否则动画会在遮罩下白白播完
     const veilGone = ignoreVeil || !veil
       || veil.classList.contains('loading-hide') || veil.classList.contains('loading-none')
-    if (!veilGone || !root || countTextLeaves(root) < 5) return false
+    if (!veilGone || !root || textLen(root) < 20) return false
     done = true
     readyObserver?.disconnect()
     clearTimeout(readyTimer)
