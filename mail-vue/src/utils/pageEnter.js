@@ -44,8 +44,7 @@ const rootOf = () => document.querySelector('.layout')
   || document.querySelector('.page-view')
   || document.querySelector('#app > *')
 
-function visible(el) {
-  const st = getComputedStyle(el)
+function visible(el, st) {
   if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false
   // fixed / sticky 元素做 transform 会改变定位基准，跳过以免破坏布局
   if (st.position === 'fixed' || st.position === 'sticky') return false
@@ -72,7 +71,10 @@ function textDelay(i) {
     + (i % TEXT_BATCH) * TEXT_IN_BATCH_STEP
 }
 
+let runId = 0
+
 function clear() {
+  runId++
   document.querySelectorAll('.pe-text,.pe-ui').forEach(el => {
     el.classList.remove('pe-text', 'pe-ui')
     el.style.removeProperty('--pe-delay')
@@ -105,9 +107,11 @@ export function playPageEnter() {
   for (const el of root.querySelectorAll('*')) {
     if (!(el instanceof HTMLElement)) continue
     const tag = el.tagName.toLowerCase()
-    if (SKIP_TAGS.has(tag) || !visible(el)) continue
+    if (SKIP_TAGS.has(tag)) continue
 
+    // 每个元素只解析一次样式，避免大量 getComputedStyle 造成切页瞬间的长任务
     const cs = getComputedStyle(el)
+    if (!visible(el, cs)) continue
     if (cs.display === 'inline') continue // inline 元素 transform 无效
     const ownText = (el.textContent || '').trim()
     const leafText = el.children.length === 0 && ownText.length > 0
@@ -127,23 +131,31 @@ export function playPageEnter() {
       // 不含已选文字块；界面块最多嵌套 3 层，避免位移叠加过远
       const depth = ancestorCount(el, uiSet, root)
       if (ancestorCount(el, textSet, root) > 0 || depth >= 3) continue
-      uis.push(el)
-      el.__peDepth = depth
+      uis.push({ el, depth })
       uiSet.add(el)
     }
   }
 
-  uis.forEach((el, i) => {
+  // 写入 class / 内联变量：元素多时分帧切片，避免一次长任务阻塞主线程
+  const id = ++runId
+  const jobs = []
+  uis.forEach(({ el, depth }, i) => jobs.push(() => {
     el.classList.add('pe-ui')
     el.style.setProperty('--pe-delay', `${Math.min(i, MAX_UI_DELAY_STEPS) * UI_STEP}ms`)
     // 外层 220px，逐层递减，叠加后总位移可控且层次分明
-    el.style.setProperty('--pe-x', `${[220, 100, 55][el.__peDepth] || 220}px`)
-    delete el.__peDepth
-  })
-  texts.forEach((el, i) => {
+    el.style.setProperty('--pe-x', `${[220, 100, 55][depth] || 220}px`)
+  }))
+  texts.forEach((el, i) => jobs.push(() => {
     el.classList.add('pe-text')
     el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
-  })
+  }))
+  const write = k => {
+    if (id !== runId) return // 期间已切页 / 被 clear，停止写入
+    const end = Math.min(k + 60, jobs.length)
+    for (; k < end; k++) jobs[k]()
+    if (k < jobs.length) setTimeout(() => write(k), 0)
+  }
+  write(0)
 
   const lastText = texts.length ? textDelay(texts.length - 1) : 0
   const lastUi = uis.length ? Math.min(uis.length - 1, MAX_UI_DELAY_STEPS) * UI_STEP : 0
@@ -170,20 +182,38 @@ function watchNewText(root) {
   clearTimeout(bootTimer)
   clearTimeout(freshTimer)
   const seen = new WeakSet()
-  root.querySelectorAll('*').forEach(e => seen.add(e))
-  bootObserver = new MutationObserver(() => {
+  const pending = new Set()
+
+  // 只检查 MutationRecord 里新增的节点及其子树，不再每次全量扫描 .layout，
+  // 避免切页时 DOM 频繁变化引发反复全量遍历（卡顿主因之一）。
+  bootObserver = new MutationObserver(records => {
+    for (const r of records) {
+      if (r.type === 'childList') {
+        for (const n of r.addedNodes) if (n.nodeType === 1) pending.add(n)
+      } else if (r.type === 'characterData' && r.target.parentElement) {
+        pending.add(r.target.parentElement)
+      }
+    }
+    if (!pending.size) return
     clearTimeout(freshTimer)
     freshTimer = setTimeout(() => {
       const fresh = []
-      for (const el of root.querySelectorAll('*')) {
-        if (seen.has(el)) continue
+      const check = el => {
+        if (seen.has(el) || !(el instanceof HTMLElement)) return
         seen.add(el)
-        if (!(el instanceof HTMLElement) || el.children.length) continue
-        if (!(el.textContent || '').trim()) continue
-        if (getComputedStyle(el).display === 'inline' || !visible(el)) continue
-        if (el.closest('.pe-text,.pe-ui')) continue
+        const cs = getComputedStyle(el)
+        if (cs.display === 'inline' || !visible(el, cs)) return
+        if (el.children.length || !(el.textContent || '').trim()) return
+        if (el.closest('.pe-text,.pe-ui')) return
         if (fresh.length < MAX_TEXT) fresh.push(el)
       }
+      for (const node of pending) {
+        check(node)
+        if (node.querySelectorAll) {
+          for (const child of node.querySelectorAll('*')) check(child)
+        }
+      }
+      pending.clear()
       if (!fresh.length) return
       fresh.forEach((el, i) => {
         el.classList.add('pe-text')
@@ -192,10 +222,10 @@ function watchNewText(root) {
       document.body.classList.add('pe-active')
       clearTimeout(clearTimer)
       clearTimer = setTimeout(clear, textDelay(fresh.length - 1) + 900)
-    }, 100)
+    }, 150)
   })
   bootObserver.observe(root, { childList: true, subtree: true, characterData: true })
-  bootTimer = setTimeout(() => bootObserver?.disconnect(), 3000)
+  bootTimer = setTimeout(() => { bootObserver?.disconnect(); pending.clear() }, 2000)
 }
 
 /** 等页面文字真正渲染后再编排，避免首次进入只排到空壳元素 */

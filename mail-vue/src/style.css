@@ -581,9 +581,10 @@ html[data-theme-to="light"]::view-transition-old(root) {
    文字一条条从下方滑出，界面（非文字）元素从右侧飞出。
    !important 用于对抗 reduced-motion 全局块里的 animation:none !important。 */
 @keyframes pe-text-in {
-    /* 从下方大幅滑出，并自下而上逐渐显露，形成「从下面滑出来」的观感 */
-    from { opacity: 0; transform: translateY(140px); clip-path: inset(100% 0 0 0); }
-    to   { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+    /* 从下方大幅滑出。只用 transform + opacity（可 GPU 合成），
+       不用 clip-path：逐帧裁切会触发大量重绘导致切页卡顿。 */
+    from { opacity: 0; transform: translateY(140px); }
+    to   { opacity: 1; transform: none; }
 }
 @keyframes pe-ui-in {
     /* --pe-x 由编排脚本按界面块嵌套层级设置，避免多层叠加飞得过远 */
