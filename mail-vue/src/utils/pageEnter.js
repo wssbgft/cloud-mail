@@ -44,18 +44,64 @@ const BTN_SELECTOR = [
   '.back-btn'
 ].join(',')
 const MAX_BTN = 60
-const BTN_START = 80
-const BTN_STEP = 45
+const BTN_START = 90
+const BTN_STEP = 50
 const MAX_BTN_DELAY_STEPS = 10
 // 按钮文字晚于按钮本身开始，等形状基本扩开后再飞入
-const BTN_TEXT_DELAY = 280
-const BTN_TEXT_STEP = 45
+const BTN_TEXT_DELAY = 360
+const BTN_TEXT_STEP = 50
 
 function isBtnLike(el) {
   return el.nodeType === 1 && typeof el.matches === 'function' && el.matches(BTN_SELECTOR)
 }
 
 const inAside = el => !!el.closest('aside, .aside, .el-aside')
+
+// ---- 按钮预置起始态 ----
+// 首屏数据加载等待期间（闸门关闭），按钮在 DOM 插入的同一微任务里就先以
+// 「一个点」的形态隐身（.pe-arm）。这样按钮不会先以完整形态显示一帧、
+// 数据就绪后再缩小再放大；真正开播时只做「点 → 按钮」的扩大。
+const ARM_CLASS = 'pe-arm'
+let armSafetyTimer
+
+function armBtn(el) {
+  if (!(el instanceof Element)) return
+  if (el.classList.contains(ARM_CLASS) || el.classList.contains('pe-btn')) return
+  if (el.closest && el.closest('.pe-btn, .pe-btn-wrap')) return
+  if (inAside(el)) return
+  if (el.querySelector && el.querySelector(BTN_SELECTOR)) return // 只要最内层按钮
+  const cs = getComputedStyle(el)
+  if (cs.display === 'none' || cs.visibility === 'hidden') return
+  if (cs.position === 'fixed' || cs.position === 'sticky') return
+  el.classList.add(ARM_CLASS)
+  if (!armSafetyTimer) {
+    // 极端情况下（页面一直没进播放流程）也不能让按钮永远隐身
+    armSafetyTimer = setTimeout(() => {
+      armSafetyTimer = null
+      releaseArms()
+    }, 22000)
+  }
+}
+
+function armButtonsIn(node) {
+  if (!(node instanceof Element)) return
+  if (isBtnLike(node)) armBtn(node)
+  if (node.querySelectorAll) node.querySelectorAll(BTN_SELECTOR).forEach(armBtn)
+}
+
+/** 释放预置态；传 keep 集合时保留集合内的（即将播放的按钮，由 applyBtn 原子切换） */
+function releaseArms(keep) {
+  document.querySelectorAll('.' + ARM_CLASS).forEach(el => {
+    if (keep && keep.has(el)) return
+    el.classList.remove(ARM_CLASS)
+  })
+}
+
+function releaseAllArms() {
+  releaseArms()
+  clearTimeout(armSafetyTimer)
+  armSafetyTimer = null
+}
 
 /** 按钮内的文字从下方飞入：纯文本节点临时包一层 span 承载 transform，元素文字叶子直接加类 */
 function dressBtnText(btn, baseDelay) {
@@ -84,6 +130,8 @@ function dressBtnText(btn, baseDelay) {
 }
 
 function applyBtn(btn, delay) {
+  // 去掉预置态与加动画类必须同步完成：一帧之内从「点」切入动画起点，不会闪完整按钮
+  btn.classList.remove(ARM_CLASS)
   btn.classList.add('pe-btn')
   btn.style.setProperty('--pe-delay', `${delay}ms`)
   dressBtnText(btn, delay + BTN_TEXT_DELAY)
@@ -111,9 +159,12 @@ const rootOf = () => document.querySelector('.layout')
   || document.querySelector('#app > *')
 
 function visible(el, st) {
-  if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false
+  // 预置态下按钮被我们缩成一个点且 opacity 0，判定可见性时要按原始布局尺寸来
+  const armed = el.classList && el.classList.contains(ARM_CLASS)
+  if (st.display === 'none' || st.visibility === 'hidden' || (!armed && st.opacity === '0')) return false
   // fixed / sticky 元素做 transform 会改变定位基准，跳过以免破坏布局
   if (st.position === 'fixed' || st.position === 'sticky') return false
+  if (armed) return el.offsetWidth >= 2 && el.offsetHeight >= 2
   const r = el.getBoundingClientRect()
   return r.width >= 2 && r.height >= 2
 }
@@ -159,13 +210,14 @@ export function endContentLoad() {
   waiters.forEach(fn => fn())
 }
 
-function clear() {
+function clear(keepArms) {
   runId++
   document.querySelectorAll('.pe-text,.pe-ui,.pe-btn,.pe-btn-text').forEach(el => {
     el.classList.remove('pe-text', 'pe-ui', 'pe-btn', 'pe-btn-text')
     el.style.removeProperty('--pe-delay')
     el.style.removeProperty('--pe-x')
   })
+  if (!keepArms) releaseAllArms()
   unwrapBtnText()
   document.body.classList.remove('pe-active')
 }
@@ -183,7 +235,8 @@ export function playPageEnter() {
   lastPlay = now
   lastPath = path
 
-  clear()
+  // 保留按钮预置态直到扫描完成：避免清除旧类期间按钮以完整形态闪一帧
+  clear(true)
   clearTimeout(clearTimer)
 
   // 首次编排时同步放一道主题色扫光，给出明确的「刚进入」视觉信号；
@@ -252,6 +305,9 @@ export function playPageEnter() {
     }
   }
 
+  // 没被选中播放的预置按钮立即恢复显示；选中的保持「点」态，由 applyBtn 原子切入动画
+  releaseArms(btnSet)
+
   // 写入 class / 内联变量：元素多时分帧切片，避免一次长任务阻塞主线程
   const id = ++runId
   const jobs = []
@@ -309,7 +365,13 @@ function watchNewNodes(root) {
   bootObserver = new MutationObserver(records => {
     for (const r of records) {
       if (r.type === 'childList') {
-        for (const n of r.addedNodes) if (n.nodeType === 1) pending.add(n)
+        for (const n of r.addedNodes) {
+          if (n.nodeType === 1) {
+            pending.add(n)
+            // 同一微任务里先给新按钮置「点」态（早于浏览器绘制），补播时再扩大
+            armButtonsIn(n)
+          }
+        }
       } else if (r.type === 'characterData' && r.target.parentElement) {
         pending.add(r.target.parentElement)
       }
@@ -367,6 +429,8 @@ function watchNewNodes(root) {
         }
       }
       pending.clear()
+      // 未被选中补播的预置按钮立刻恢复，不能一直隐身
+      releaseArms(new Set(freshBtn))
       if (!freshText.length && !freshUI.length && !freshBtn.length) return
       freshText.forEach((el, i) => {
         el.classList.add('pe-text')
@@ -468,7 +532,21 @@ export function playPageEnterWhenReady() {
     return true
   }
 
-  readyObserver = new MutationObserver(attempt)
+  // 首次进入：页面上可能已有按钮先于观察器渲染出来，先统一置为「点」态。
+  // 路由切换时不能这么做——旧页面正在离场过渡，隐藏它的按钮会闪。
+  if (!sweptOnce) armButtonsIn(document.body || document.documentElement)
+
+  const readyMutations = records => {
+    for (const r of records) {
+      if (r.type === 'childList') {
+        for (const n of r.addedNodes) {
+          if (n.nodeType === 1) armButtonsIn(n)
+        }
+      }
+    }
+    attempt()
+  }
+  readyObserver = new MutationObserver(readyMutations)
   // 也监听 characterData：Vue 可能先建好空骨架、再填充文本，
   // 只观察 childList 会漏掉这种情形，导致编排一直等到兜底才播
   readyObserver.observe(document.body || document.documentElement,
