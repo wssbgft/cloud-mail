@@ -14,7 +14,7 @@ const SKIP_TAGS = new Set([
   'input', 'textarea', 'select', 'option', 'video', 'audio'
 ])
 const MAX_TEXT = 26
-const MAX_UI = 14
+const MAX_UI = 18
 const TEXT_STEP = 60
 const UI_STEP = 90
 const TEXT_START = 120
@@ -56,16 +56,18 @@ export function playPageEnter() {
     const tag = el.tagName.toLowerCase()
     if (SKIP_TAGS.has(tag) || !visible(el)) continue
 
-    const directText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0)
     const leafText = el.children.length === 0 && el.textContent.trim().length > 0
-    const isText = TEXT_TAGS.has(tag) || directText || leafText
+    // 文字类以文本标签 / 纯文本叶子为准；容器即使含直接文本也算「界面」，
+    // 否则大量卡片、面板会被误判成文字，界面从右飞出的元素太少。
+    const isText = leafText || (TEXT_TAGS.has(tag) && el.children.length <= 2)
 
     if (isText) {
       if (texts.length < MAX_TEXT) texts.push(el)
     } else {
-      // 只取靠近根的两层界面块，避免深层嵌套 transform 叠加导致元素飞得过远
+      // 取靠近根的三层界面块，避免深层嵌套 transform 叠加导致元素飞得过远
       const p = el.parentElement
-      if ((p === root || p?.parentElement === root) && uis.length < MAX_UI) uis.push(el)
+      const near = p === root || p?.parentElement === root || p?.parentElement?.parentElement === root
+      if (near && uis.length < MAX_UI) uis.push(el)
     }
     if (texts.length >= MAX_TEXT && uis.length >= MAX_UI) break
   }
