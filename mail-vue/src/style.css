@@ -575,6 +575,40 @@ html[data-theme-to="light"]::view-transition-old(root) {
     to   { clip-path: circle(0px at var(--vt-x) var(--vt-y)); }
 }
 
+/* ===== 全站页面切换过渡动画 ===== */
+/* 1) 顶层整页切换（App.vue 的 <transition name="page" mode="out-in">） */
+.page-enter-active {
+    transition: opacity 280ms ease, transform 280ms cubic-bezier(.22, 1, .36, 1);
+}
+.page-leave-active {
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+.page-enter-from {
+    opacity: 0;
+    transform: translateY(14px);
+}
+.page-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+
+/* 2) 主界面内部菜单切换（侧栏 /inbox、/settings 等），由 main/index.vue 在
+   路由变化时给 body 加 .page-switching 触发。用 class 重挂载动画而不是
+   <transition> 包组件，避免卸载 keep-alive 导致邮件列表缓存失效。 */
+body.page-switching .page-view {
+    animation: page-view-in 320ms cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes page-view-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* 尊重系统「减少动态效果」设置 */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

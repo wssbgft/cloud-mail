@@ -4,10 +4,10 @@
     <account  :class="accountShow && hasPerm('account:query') ? 'show' : 'hide'" />
     <router-view class="main-view" v-slot="{ Component,route }">
       <keep-alive :include="['email','all-email','send','sys-setting','star','trash','user','role','analysis','reg-key','draft']">
-        <component v-if="route.name !== 'folder'" :is="Component" :key="route.name"/>
+        <component v-if="route.name !== 'folder'" :is="Component" :key="route.name" class="page-view"/>
       </keep-alive>
       <keep-alive v-for="id in cachedFolderIds" :key="id">
-        <component v-if="currentFolder?.folderId === id" :is="Component" :folder-id="id" />
+        <component v-if="currentFolder?.folderId === id" :is="Component" :folder-id="id" class="page-view"/>
       </keep-alive>
     </router-view>
   </div>
@@ -43,6 +43,17 @@ let elNotification = null
 
 const accountShow = computed(() => {
   return uiStore.accountShow && settingStore.settings.manyEmail === 0
+})
+
+// 主界面内部页面切换动画：给 body 加类触发 CSS 入场动画，
+// 不卸载 keep-alive 组件，邮件列表缓存不受影响。
+let pageSwitchTimer
+watch(() => route.fullPath, () => {
+  document.body.classList.remove('page-switching')
+  void document.body.offsetWidth
+  document.body.classList.add('page-switching')
+  clearTimeout(pageSwitchTimer)
+  pageSwitchTimer = setTimeout(() => document.body.classList.remove('page-switching'), 400)
 })
 
 watch(() => uiStore.changeNotice, () => {

@@ -1,6 +1,12 @@
 <template>
   <el-config-provider :locale="settingStore.lang === 'zh' ? zhCn : null">
-    <router-view />
+    <!-- 顶层整页切换（登录 / 主界面 / 下载页 / 分享页）淡出淡入；
+         不设 key，保证 layout 内部子路由切换时不会重建整个布局 -->
+    <router-view v-slot="{ Component }">
+      <transition name="page" mode="out-in">
+        <component :is="Component" />
+      </transition>
+    </router-view>
   </el-config-provider>
 </template>
 <script setup>
