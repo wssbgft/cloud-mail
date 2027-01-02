@@ -24,6 +24,12 @@
             height="28"/>
       <Icon class="icon" icon="ion:reload" width="18" height="18" @click="refresh"/>
       <Icon class="icon" icon="uiw:delete" width="16" height="16" @click="delUser"/>
+      <transition name="batch-send">
+        <button v-if="selectedUsers.length > 1" type="button" class="batch-send-btn" @click="batchSendMail">
+          <Icon icon="cil:send" width="16" height="16"/>
+          <span>{{ $t('batchSendMail') }}</span>
+        </button>
+      </transition>
     </div>
     <el-scrollbar ref="scrollbarRef" class="scrollbar">
       <div>
@@ -39,6 +45,7 @@
             style="width: 100%;"
             ref="tableRef"
             @cell-contextmenu="handleContextmenu"
+            @selection-change="onSelectionChange"
             :cell-class-name="cellClassName"
         >
           <el-table-column :width="expandWidth" type="selection" :selectable="row => row.type !== 0" />
@@ -404,6 +411,7 @@ import {useSettingStore} from "@/store/setting.js";
 import {isEmail} from "@/utils/verify-utils.js";
 import {useRoleStore} from "@/store/role.js";
 import {useUserStore} from "@/store/user.js";
+import {useUiStore} from "@/store/ui.js";
 import {useI18n} from 'vue-i18n';
 
 defineOptions({
@@ -413,6 +421,19 @@ defineOptions({
 const {t, locale} = useI18n();
 const roleStore = useRoleStore()
 const userStore = useUserStore()
+const uiStore = useUiStore()
+const selectedUsers = ref([])
+
+// 选中 2 个及以上用户时显示「统一发送邮件」按钮
+function onSelectionChange(rows) {
+  selectedUsers.value = rows ? rows.slice() : []
+}
+
+function batchSendMail() {
+  const emails = selectedUsers.value.map(row => row.email).filter(Boolean)
+  if (emails.length < 2) return
+  uiStore.writerRef?.openWithRecipients(emails)
+}
 const settingStore = useSettingStore()
 const oauthPlatformMap = {
   google: { key: 'google', label: 'Google', icon: 'devicon:google', iconType: 'iconify' },
@@ -1181,6 +1202,51 @@ function adjustWidth() {
   .icon {
     cursor: pointer;
   }
+}
+
+.batch-send-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--el-color-primary);
+  border-radius: 6px;
+  background: var(--el-color-primary);
+  color: var(--on-accent);
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  transform-origin: center center;
+  transition: background-color .15s, border-color .15s;
+}
+
+.batch-send-btn:hover {
+  background: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
+.batch-send-enter-active,
+.batch-send-leave-active {
+  overflow: hidden;
+  max-width: 220px;
+  padding: 0 12px;
+  transition: max-width .42s cubic-bezier(.22, 1, .36, 1),
+              padding .42s cubic-bezier(.22, 1, .36, 1),
+              opacity .32s ease,
+              transform .42s cubic-bezier(.22, 1.35, .36, 1);
+}
+
+.batch-send-enter-from,
+.batch-send-leave-to {
+  max-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  opacity: 0;
+  transform: scale(.15);
 }
 
 .container {

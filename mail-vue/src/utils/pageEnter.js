@@ -52,7 +52,10 @@ const BTN_TEXT_DELAY = 600
 const BTN_TEXT_STEP = 60
 
 function isBtnLike(el) {
-  return el.nodeType === 1 && typeof el.matches === 'function' && el.matches(BTN_SELECTOR)
+  if (el.nodeType !== 1 || typeof el.matches !== 'function') return false
+  // 「统一发送邮件」等交互后才出现的按钮由自身过渡动画控制，不参与入场编排
+  if (el.classList.contains('batch-send-btn') || el.closest('.batch-send-enter-active, .batch-send-leave-active')) return false
+  return el.matches(BTN_SELECTOR)
 }
 
 const inAside = el => !!el.closest('aside, .aside, .el-aside')
