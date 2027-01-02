@@ -21,12 +21,13 @@ const SKIP_TAGS = new Set([
 // 安全上限（防止极端页面卡死），实际页数远小于此
 const MAX_TEXT = 600
 const MAX_UI = 160
-// 文字：每 8 条一批，批间 80ms、批内 12ms，最多 12 批，保证「全部文字」都在 ~1.2s 内起步
+// 文字：每 5 条一批，批间 100ms、批内 25ms，最多 14 批；
+// 逐条感明显，同时保证「全部文字」在 ~1.6s 内全部起步
 const TEXT_START = 120
-const TEXT_BATCH = 8
-const TEXT_BATCH_STEP = 80
-const TEXT_IN_BATCH_STEP = 12
-const MAX_TEXT_BATCH = 12
+const TEXT_BATCH = 5
+const TEXT_BATCH_STEP = 100
+const TEXT_IN_BATCH_STEP = 25
+const MAX_TEXT_BATCH = 14
 // 界面：整体一起从右飞入，只做轻微错峰，最多 12 档
 const UI_STEP = 40
 const MAX_UI_DELAY_STEPS = 12
@@ -186,11 +187,11 @@ function watchNewText(root) {
       if (!fresh.length) return
       fresh.forEach((el, i) => {
         el.classList.add('pe-text')
-        el.style.setProperty('--pe-delay', `${Math.min(i, 40) * 45}ms`)
+        el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
       })
       document.body.classList.add('pe-active')
       clearTimeout(clearTimer)
-      clearTimer = setTimeout(clear, Math.min(fresh.length, 40) * 45 + 900)
+      clearTimer = setTimeout(clear, textDelay(fresh.length - 1) + 900)
     }, 100)
   })
   bootObserver.observe(root, { childList: true, subtree: true, characterData: true })
