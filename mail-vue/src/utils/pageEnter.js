@@ -20,6 +20,7 @@ const UI_STEP = 90
 const TEXT_START = 120
 
 let clearTimer
+let lastPlay = 0
 
 function visible(el) {
   const st = getComputedStyle(el)
@@ -39,6 +40,11 @@ function clear() {
 }
 
 export function playPageEnter() {
+  // 首屏可能出现重复导航，短时间内重复调用会导致动画重播闪烁
+  const now = Date.now()
+  if (now - lastPlay < 400) return
+  lastPlay = now
+
   clear()
   clearTimeout(clearTimer)
 
