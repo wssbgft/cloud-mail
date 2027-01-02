@@ -149,15 +149,16 @@ export function playPageEnter() {
   // 写入 class / 内联变量：元素多时分帧切片，避免一次长任务阻塞主线程
   const id = ++runId
   const jobs = []
+  // 文字先写入：分帧切片时第一帧就是文字，保证「一开始进入」文字先滑出
+  texts.forEach((el, i) => jobs.push(() => {
+    el.classList.add('pe-text')
+    el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
+  }))
   uis.forEach(({ el, depth }, i) => jobs.push(() => {
     el.classList.add('pe-ui')
     el.style.setProperty('--pe-delay', `${Math.min(i, MAX_UI_DELAY_STEPS) * UI_STEP}ms`)
     // 外层 220px，逐层递减，叠加后总位移可控且层次分明
     el.style.setProperty('--pe-x', `${[220, 100, 55][depth] || 220}px`)
-  }))
-  texts.forEach((el, i) => jobs.push(() => {
-    el.classList.add('pe-text')
-    el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
   }))
   const write = k => {
     if (id !== runId) return // 期间已切页 / 被 clear，停止写入
