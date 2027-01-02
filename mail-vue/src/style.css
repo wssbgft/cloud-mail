@@ -585,7 +585,8 @@ html[data-theme-to="light"]::view-transition-old(root) {
     to   { opacity: 1; transform: none; }
 }
 @keyframes pe-ui-in {
-    from { opacity: 0; transform: translateX(220px); }
+    /* --pe-x 由编排脚本按界面块嵌套层级设置，避免多层叠加飞得过远 */
+    from { opacity: 0; transform: translateX(var(--pe-x, 220px)); }
     to   { opacity: 1; transform: none; }
 }
 .pe-text {

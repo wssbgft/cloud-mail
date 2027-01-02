@@ -1,11 +1,11 @@
 /**
  * 页面进入动画编排。
  * 每次进入页面（含首次加载、路由切换）把页面内元素分成两类并逐条播放：
- *   - 文字元素：一条条从下方滑出
- *   - 界面元素（非文字）：从右侧飞出
+ *   - 文字元素：全部文字，一批批从下方滑出
+ *   - 界面元素（非文字）：除左边栏外的全部界面，从右侧飞入
  *
  * 关键约束：两类元素不能互为祖先/后代，否则父级 transform 会带着子元素一起
- * 位移，文字的「从下滑出」会被界面块的「从右飞出」带成斜向飞入。
+ * 位移，文字的「从下滑出」会被界面块的「从右飞入」带成斜向飞入。
  * 因此界面块只取不含可见文字的装饰/布局容器，文字只取文本叶子且不嵌套。
  *
  * 用 class + CSS 变量 --pe-delay 控制，不改动 DOM 结构，不影响 keep-alive 缓存。
@@ -18,15 +18,30 @@ const SKIP_TAGS = new Set([
   'svg', 'path', 'script', 'style', 'br', 'hr', 'img', 'canvas',
   'input', 'textarea', 'select', 'option', 'video', 'audio'
 ])
-const MAX_TEXT = 26
-const MAX_UI = 24
-const TEXT_STEP = 60
-const UI_STEP = 70
+// 安全上限（防止极端页面卡死），实际页数远小于此
+const MAX_TEXT = 600
+const MAX_UI = 160
+// 文字：每 8 条一批，批间 80ms、批内 12ms，最多 12 批，保证「全部文字」都在 ~1.2s 内起步
 const TEXT_START = 120
+const TEXT_BATCH = 8
+const TEXT_BATCH_STEP = 80
+const TEXT_IN_BATCH_STEP = 12
+const MAX_TEXT_BATCH = 12
+// 界面：整体一起从右飞入，只做轻微错峰，最多 12 档
+const UI_STEP = 40
+const MAX_UI_DELAY_STEPS = 12
 
 let clearTimer
 let lastPlay = 0
 let lastPath = ''
+let bootObserver
+let bootTimer
+let freshTimer
+
+// 编排范围覆盖整个布局（含头部、内容区、页面），左边栏内部另作排除
+const rootOf = () => document.querySelector('.layout')
+  || document.querySelector('.page-view')
+  || document.querySelector('#app > *')
 
 function visible(el) {
   const st = getComputedStyle(el)
@@ -37,10 +52,30 @@ function visible(el) {
   return r.width >= 2 && r.height >= 2
 }
 
+/** 元素祖先链上已选入某集合的数量（只向上看 6 层，避免 O(n²)） */
+function ancestorCount(el, set, root) {
+  let n = 0
+  let p = el.parentElement
+  let d = 0
+  while (p && p !== root && d < 6) {
+    if (set.has(p)) n++
+    p = p.parentElement
+    d++
+  }
+  return n
+}
+
+function textDelay(i) {
+  return TEXT_START
+    + Math.min(Math.floor(i / TEXT_BATCH), MAX_TEXT_BATCH) * TEXT_BATCH_STEP
+    + (i % TEXT_BATCH) * TEXT_IN_BATCH_STEP
+}
+
 function clear() {
   document.querySelectorAll('.pe-text,.pe-ui').forEach(el => {
     el.classList.remove('pe-text', 'pe-ui')
     el.style.removeProperty('--pe-delay')
+    el.style.removeProperty('--pe-x')
   })
   document.body.classList.remove('pe-active')
 }
@@ -56,16 +91,15 @@ export function playPageEnter() {
   clear()
   clearTimeout(clearTimer)
 
-  const root = document.querySelector('.page-view')
-    || document.querySelector('#app > *')
-    || document.getElementById('app')
+  const root = rootOf() || document.getElementById('app')
   if (!root) return
 
   document.body.classList.add('pe-active')
 
   const texts = []
   const uis = []
-  const textAncestors = []
+  const textSet = new Set()
+  const uiSet = new Set()
 
   for (const el of root.querySelectorAll('*')) {
     if (!(el instanceof HTMLElement)) continue
@@ -73,44 +107,47 @@ export function playPageEnter() {
     if (SKIP_TAGS.has(tag) || !visible(el)) continue
 
     const cs = getComputedStyle(el)
+    if (cs.display === 'inline') continue // inline 元素 transform 无效
     const ownText = (el.textContent || '').trim()
     const leafText = el.children.length === 0 && ownText.length > 0
-    // 文字标签里带少量子节点的也算一条文字（如 label 内包一个 span）
     const tagText = TEXT_TAGS.has(tag) && el.children.length <= 2
       && ownText.length > 0 && ownText.length <= 40
-    const isText = (leafText || tagText) && cs.display !== 'inline'
+    const isText = leafText || tagText
 
     if (isText) {
-      // 已选文字元素的后代不再参与，避免嵌套 transform 叠加成双倍位移
-      if (textAncestors.some(a => a.contains(el))) continue
-      // 界面块不含文字，理论上不会成为文字的祖先；此处再兜底一次
-      if (uis.some(u => u.contains(el))) continue
-      if (texts.length < MAX_TEXT) { texts.push(el); textAncestors.push(el) }
-    } else if (ownText.length <= 2 && uis.length < MAX_UI
-      && !textAncestors.some(a => a.contains(el))) {
-      // 只让不含可见文字、且不属于已选文字块的界面元素从右飞入
+      // 文字之间不嵌套、文字不在界面块内，避免 transform 叠加把方向带偏
+      if (texts.length >= MAX_TEXT) continue
+      if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, uiSet, root) > 0) continue
+      texts.push(el)
+      textSet.add(el)
+    } else if (ownText.length <= 2 && uis.length < MAX_UI) {
+      // 左边栏及其后代不参与界面飞入（左边栏保持静止）
+      if (el.closest('aside, .aside, .el-aside')) continue
+      // 不含已选文字块；界面块最多嵌套 3 层，避免位移叠加过远
+      const depth = ancestorCount(el, uiSet, root)
+      if (ancestorCount(el, textSet, root) > 0 || depth >= 3) continue
       uis.push(el)
+      el.__peDepth = depth
+      uiSet.add(el)
     }
-    if (texts.length >= MAX_TEXT && uis.length >= MAX_UI) break
   }
 
   uis.forEach((el, i) => {
     el.classList.add('pe-ui')
-    el.style.setProperty('--pe-delay', `${i * UI_STEP}ms`)
+    el.style.setProperty('--pe-delay', `${Math.min(i, MAX_UI_DELAY_STEPS) * UI_STEP}ms`)
+    // 外层 220px，逐层递减，叠加后总位移可控且层次分明
+    el.style.setProperty('--pe-x', `${[220, 100, 55][el.__peDepth] || 220}px`)
+    delete el.__peDepth
   })
   texts.forEach((el, i) => {
     el.classList.add('pe-text')
-    el.style.setProperty('--pe-delay', `${TEXT_START + i * TEXT_STEP}ms`)
+    el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
   })
 
-  clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 1000)
+  const lastText = texts.length ? textDelay(texts.length - 1) : 0
+  const lastUi = uis.length ? Math.min(uis.length - 1, MAX_UI_DELAY_STEPS) * UI_STEP : 0
+  clearTimer = setTimeout(clear, Math.max(lastText, lastUi) + 1000)
 }
-
-let bootObserver
-let bootTimer
-let freshTimer
-
-const rootOf = () => document.querySelector('.page-view') || document.querySelector('#app > *')
 
 /** 统计页面里可直接编排的文字叶子数，判断内容是否真的渲染出来了 */
 function countTextLeaves(root) {
@@ -149,11 +186,11 @@ function watchNewText(root) {
       if (!fresh.length) return
       fresh.forEach((el, i) => {
         el.classList.add('pe-text')
-        el.style.setProperty('--pe-delay', `${i * TEXT_STEP}ms`)
+        el.style.setProperty('--pe-delay', `${Math.min(i, 40) * 45}ms`)
       })
       document.body.classList.add('pe-active')
       clearTimeout(clearTimer)
-      clearTimer = setTimeout(clear, 1300)
+      clearTimer = setTimeout(clear, Math.min(fresh.length, 40) * 45 + 900)
     }, 100)
   })
   bootObserver.observe(root, { childList: true, subtree: true, characterData: true })
