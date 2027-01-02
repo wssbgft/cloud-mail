@@ -19,6 +19,10 @@ watch(() => useAccountStore().currentAccountId, () => useEmailStore().clearDetai
 app.use(router).use(i18n).directive('perm',perm)
 app.config.devtools = true;
 
+// init() 内的 removeLoading() 早于 app.mount()；监听遮罩淡出事件，
+// 让页面进入动画编排与界面出现同步（否则首次进入会等固定兜底，动画太晚）
+window.addEventListener('app-loading-hide', () => playPageEnterWhenReady())
+
 // 不使用顶层 await（Chromium 89+ 才支持，旧手机 WebView 会解析失败卡在加载页）
 async function bootstrap() {
     // 初始化失败时也要保证应用挂载，避免整页停在 loading 遮罩上

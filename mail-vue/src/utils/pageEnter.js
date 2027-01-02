@@ -176,8 +176,8 @@ function countTextLeaves(root) {
   return n
 }
 
-/** 编排启动后，异步数据才到达的新文字也逐条补上滑入（不重播已有元素、不闪烁） */
-function watchNewText(root) {
+/** 编排启动后，异步数据才到达的新文字/新界面块也补上入场（不重播已有元素、不闪烁） */
+function watchNewNodes(root) {
   bootObserver?.disconnect()
   clearTimeout(bootTimer)
   clearTimeout(freshTimer)
@@ -197,15 +197,21 @@ function watchNewText(root) {
     if (!pending.size) return
     clearTimeout(freshTimer)
     freshTimer = setTimeout(() => {
-      const fresh = []
+      const freshText = []
+      const freshUI = []
       const check = el => {
         if (seen.has(el) || !(el instanceof HTMLElement)) return
         seen.add(el)
         const cs = getComputedStyle(el)
         if (cs.display === 'inline' || !visible(el, cs)) return
-        if (el.children.length || !(el.textContent || '').trim()) return
         if (el.closest('.pe-text,.pe-ui')) return
-        if (fresh.length < MAX_TEXT) fresh.push(el)
+        const ownText = (el.textContent || '').trim()
+        if (el.children.length === 0 && ownText) {
+          if (freshText.length < MAX_TEXT) freshText.push(el)
+        } else if (ownText.length === 0 && !el.closest('aside, .aside, .el-aside')) {
+          // 数据到达后 Vue 重建的界面块也要从右飞入，否则首屏「界面直接冒出来」
+          if (freshUI.length < MAX_UI) freshUI.push(el)
+        }
       }
       for (const node of pending) {
         check(node)
@@ -214,36 +220,46 @@ function watchNewText(root) {
         }
       }
       pending.clear()
-      if (!fresh.length) return
-      fresh.forEach((el, i) => {
+      if (!freshText.length && !freshUI.length) return
+      freshText.forEach((el, i) => {
         el.classList.add('pe-text')
         el.style.setProperty('--pe-delay', `${textDelay(i)}ms`)
       })
+      // 界面块不能包住刚补播的文字，否则父级 transform 会把文字一起横向拖走
+      freshUI.filter(el => !el.querySelector('.pe-text')).forEach((el, i) => {
+        el.classList.add('pe-ui')
+        el.style.setProperty('--pe-delay', `${Math.min(i, MAX_UI_DELAY_STEPS) * UI_STEP}ms`)
+        el.style.setProperty('--pe-x', '100px')
+      })
       document.body.classList.add('pe-active')
       clearTimeout(clearTimer)
-      clearTimer = setTimeout(clear, textDelay(fresh.length - 1) + 900)
+      const lastText = freshText.length ? textDelay(freshText.length - 1) : 0
+      clearTimer = setTimeout(clear, Math.max(lastText, freshUI.length * UI_STEP) + 900)
     }, 150)
   })
   bootObserver.observe(root, { childList: true, subtree: true, characterData: true })
-  bootTimer = setTimeout(() => { bootObserver?.disconnect(); pending.clear() }, 2000)
+  bootTimer = setTimeout(() => { bootObserver?.disconnect(); pending.clear() }, 3000)
 }
 
-/** 等页面文字真正渲染后再编排，避免首次进入只排到空壳元素 */
+/** 等遮罩淡出且页面文字真正渲染后再编排，避免首次进入只排到空壳元素或动画播在遮罩下 */
 export function playPageEnterWhenReady() {
   const started = Date.now()
   const tick = () => {
     const root = rootOf()
-    const ready = root && countTextLeaves(root) >= 5
-    if (ready || Date.now() - started > 900) {
+    const veil = document.getElementById('loading-first')
+    // 遮罩仍不透明时不要播放：否则动画会在遮罩下白白播完，用户「刚进去看不到动画」
+    const veilGone = !veil || veil.classList.contains('loading-hide') || veil.classList.contains('loading-none')
+    const ready = veilGone && root && countTextLeaves(root) >= 5
+    if (ready || Date.now() - started > 1500) {
       // 不用 requestAnimationFrame：后台/无头标签页里 rAF 可能被暂停，导致编排永不启动
       setTimeout(() => {
         playPageEnter()
         const r = rootOf()
-        if (r) watchNewText(r)
+        if (r) watchNewNodes(r)
       }, 16)
       return
     }
-    setTimeout(tick, 60)
+    setTimeout(tick, 50)
   }
   tick()
 }

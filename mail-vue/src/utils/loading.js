@@ -23,6 +23,13 @@ export function removeLoading() {
 
     doc.classList.add('loading-hide')
 
+    // 遮罩开始淡出时通知页面进入动画编排，保证「刚进入」就能看到动画
+    try {
+        window.dispatchEvent(new Event('app-loading-hide'))
+    } catch (e) {
+        // 忽略：事件派发失败不影响遮罩移除
+    }
+
     setTimeout(() => {
         doc.remove()
     }, 1000)
