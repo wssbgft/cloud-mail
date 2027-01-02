@@ -269,19 +269,21 @@ export function playPageEnterWhenReady() {
     done = true
     readyObserver?.disconnect()
     clearTimeout(readyTimer)
-    // 不用 requestAnimationFrame：后台/无头标签页里 rAF 可能被暂停，导致编排永不启动
-    setTimeout(() => {
-      playPageEnter()
-      const r = rootOf()
-      if (r) watchNewNodes(r)
-    }, 16)
+    // 与 DOM 出现同一帧启动，让「刚进入」的第一眼就是编排动画；
+    // 不用 requestAnimationFrame（后台/无头标签页里 rAF 可能被暂停）
+    playPageEnter()
+    const r = rootOf()
+    if (r) watchNewNodes(r)
     return true
   }
 
   if (attempt()) return
 
   readyObserver = new MutationObserver(attempt)
-  readyObserver.observe(document.body || document.documentElement, { childList: true, subtree: true })
+  // 也监听 characterData：Vue 可能先建好空骨架、再填充文本，
+  // 只观察 childList 会漏掉这种情形，导致编排一直等到兜底才播
+  readyObserver.observe(document.body || document.documentElement,
+    { childList: true, subtree: true, characterData: true })
 
   // 绝对兜底：只在真的就绪时播，绝不空播
   readyTimer = setTimeout(() => {
