@@ -115,9 +115,10 @@ export function playPageEnterWhenReady() {
     const sig = `${n}:${len}`
     stable = sig === lastSig && sig ? stable + 1 : 0
     lastSig = sig
-    const ready = n >= 10 && len >= 30 && stable >= 2
-    if (ready || Date.now() - started > 2500) {
-      requestAnimationFrame(() => requestAnimationFrame(playPageEnter))
+    const ready = n >= 6 && len >= 12 && stable >= 1
+    if (ready || Date.now() - started > 1500) {
+      // 不用 requestAnimationFrame：后台/无头标签页里 rAF 可能被暂停，导致编排永不启动
+      setTimeout(playPageEnter, 16)
       return
     }
     setTimeout(tick, 60)
