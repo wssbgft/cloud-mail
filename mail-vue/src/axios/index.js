@@ -4,6 +4,7 @@ import {sleep} from '@/utils/time-utils.js'
 import router from "@/router";
 import i18n from "@/i18n/index.js";
 import {useSettingStore} from "@/store/setting.js";
+import {beginContentLoad, endContentLoad} from "@/utils/pageEnter.js";
 
 const VIOLATION_MESSAGE = '此账号因邮件发送或云盘上传违规内容被自动封禁';
 let violationAlertShown = false;
@@ -13,6 +14,30 @@ let http = axios.create({
     // 全局超时：网络异常（尤其手机网络到 Cloudflare 不稳定）时请求不会永久挂起
     timeout: 20 * 1000
 });
+
+// 在途接口请求计数：入口动画要等当前页面首屏请求全部落定、数据渲染出来后再播。
+// 这样不论刷新的是收件箱、邮件详情还是联系人/备忘录等任何页面，都不会出现
+// 「动画先播在空壳/骨架上，数据回来后动画已被卡掉」。
+http.interceptors.request.use(config => {
+    config.__pePending = true
+    beginContentLoad()
+    return config
+}, error => Promise.reject(error))
+
+const releaseLoad = config => {
+    if (config && config.__pePending) {
+        config.__pePending = false
+        endContentLoad()
+    }
+}
+
+http.interceptors.response.use(res => {
+    releaseLoad(res.config)
+    return res
+}, error => {
+    releaseLoad(error?.config)
+    return Promise.reject(error)
+})
 
 http.interceptors.request.use(async config => {
     if (import.meta.env.DEV) await sleep(1500)

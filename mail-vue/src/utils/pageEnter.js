@@ -270,43 +270,82 @@ function watchNewNodes(root) {
 
 let readyObserver
 let idleTimer
+let verifyTimer
 let fallbackTimer
 let sweptOnce = false
 
 /**
  * 等页面内容真正渲染后再编排。
- * 两级等待：
+ * 等待条件：
  *   1) 布局骨架出现且文本足够（MutationObserver，不靠固定短超时）
- *   2) 页面首屏数据加载闸门打开（如收件箱列表拉取完成并渲染进 DOM）
- * 只有两级都通过才播放，保证「先加载好收件箱，再飞入」。
+ *   2) 页面首屏接口请求全部落定（axios 拦截器 / email-scroll 显式闸门）
+ * 条件满足后再延迟一小会儿复核请求计数，确认没有「刚刚发出还没登记」的请求，
+ * 才真正开播，保证「先加载好页面内容，再飞入」。
  */
 export function playPageEnterWhenReady() {
   readyObserver?.disconnect()
   clearTimeout(idleTimer)
+  clearTimeout(verifyTimer)
   clearTimeout(fallbackTimer)
   idleWaiters.clear()
   let done = false
 
+  const stop = () => {
+    done = true
+    readyObserver?.disconnect()
+    clearTimeout(idleTimer)
+    clearTimeout(verifyTimer)
+    clearTimeout(fallbackTimer)
+    idleWaiters.clear()
+  }
+
+  const start = () => {
+    if (done) return
+    stop()
+    playPageEnter()
+    const r = rootOf()
+    if (r) watchNewNodes(r)
+  }
+
+  // 请求登记是异步的（axios 请求拦截器走 Promise 链，晚于同一帧的 DOM 变化回调），
+  // 所以条件表面满足后要等一小会儿复核，避免刚好漏掉 onMounted 里刚发出的首屏请求。
+  const armVerify = () => {
+    if (done || verifyTimer) return
+    verifyTimer = setTimeout(() => {
+      verifyTimer = null
+      if (done) return
+      const root = rootOf()
+      if (!root || textLen(root) < 20) return
+      if (pendingLoads > 0) {
+        idleWaiters.add(onIdle)
+        return
+      }
+      start()
+    }, 40)
+  }
+
+  const onIdle = () => {
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => {
+      if (done) return
+      if (pendingLoads > 0) {
+        // 链式请求（先 A 后 B）会再次占用：继续等下一轮空闲
+        idleWaiters.add(onIdle)
+        return
+      }
+      armVerify()
+    }, 60)
+  }
+
   const attempt = () => {
-    if (done) return true
+    if (done) return false
     const root = rootOf()
     if (!root || textLen(root) < 20) return false
     // 数据还在加载：继续等，绝不先给骨架/壳子播动画
     if (pendingLoads > 0) return false
-    done = true
-    readyObserver?.disconnect()
-    clearTimeout(idleTimer)
-    clearTimeout(fallbackTimer)
-    idleWaiters.clear()
-    // 与 DOM 出现同一帧启动，让「刚进入」的第一眼就是编排动画；
-    // 不用 requestAnimationFrame（后台/无头标签页里 rAF 可能被暂停）
-    playPageEnter()
-    const r = rootOf()
-    if (r) watchNewNodes(r)
+    armVerify()
     return true
   }
-
-  if (attempt()) return
 
   readyObserver = new MutationObserver(attempt)
   // 也监听 characterData：Vue 可能先建好空骨架、再填充文本，
@@ -314,27 +353,24 @@ export function playPageEnterWhenReady() {
   readyObserver.observe(document.body || document.documentElement,
     { childList: true, subtree: true, characterData: true })
 
-  if (pendingLoads > 0) {
-    // 闸门关闭：数据加载结束后稍等一两帧让列表真正落进 DOM，再开始编排
-    idleWaiters.add(() => {
-      clearTimeout(idleTimer)
-      idleTimer = setTimeout(attempt, 90)
-    })
-  }
+  if (pendingLoads > 0) idleWaiters.add(onIdle)
 
-  // 兜底：请求异常悬挂时也不能让页面永远没有动画；最多等 ~20s 后强制播放
+  // 兜底：请求异常悬挂时也不能让页面永远没有动画；累计等待过久后强制放行
   let waited = 0
   const fallback = () => {
     if (done) return
-    if (attempt()) return
-    waited += 1500
-    if (waited >= 15000) {
-      pendingLoads = 0
-      readyObserver?.disconnect()
-      attempt()
-      return
+    if (pendingLoads > 0) {
+      waited += 1500
+      if (waited >= 15000) {
+        pendingLoads = 0
+        idleWaiters.clear()
+        armVerify()
+        return
+      }
     }
     fallbackTimer = setTimeout(fallback, 1500)
   }
   fallbackTimer = setTimeout(fallback, 5000)
+
+  attempt()
 }
