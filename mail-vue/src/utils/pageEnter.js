@@ -26,6 +26,7 @@ const TEXT_START = 120
 
 let clearTimer
 let lastPlay = 0
+let lastPath = ''
 
 function visible(el) {
   const st = getComputedStyle(el)
@@ -45,10 +46,12 @@ function clear() {
 }
 
 export function playPageEnter() {
-  // 首屏可能出现重复导航，短时间内重复调用会导致动画重播闪烁
+  // 同一路径短时间内重复调用会重播闪烁；换页时不受此限制
   const now = Date.now()
-  if (now - lastPlay < 400) return
+  const path = location.pathname
+  if (now - lastPlay < 400 && lastPath === path) return
   lastPlay = now
+  lastPath = path
 
   clear()
   clearTimeout(clearTimer)
@@ -163,7 +166,7 @@ export function playPageEnterWhenReady() {
   const tick = () => {
     const root = rootOf()
     const ready = root && countTextLeaves(root) >= 5
-    if (ready || Date.now() - started > 2000) {
+    if (ready || Date.now() - started > 900) {
       // 不用 requestAnimationFrame：后台/无头标签页里 rAF 可能被暂停，导致编排永不启动
       setTimeout(() => {
         playPageEnter()
