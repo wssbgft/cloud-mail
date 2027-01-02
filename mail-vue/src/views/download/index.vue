@@ -23,7 +23,7 @@
             <li>{{ $t('windowsArch') }}</li>
           </ul>
           <a class="dl-btn" href="/downloads/wssbgft-mail-windows.exe" download>
-            <svg viewBox="0 0 10 10" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+            <svg class="dl-icon" viewBox="0 0 10 10" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
               <path fill="currentColor" d="M4 1h2v3H4zM3 4h4v1H3zM2 5h6v1H2zM1 7h1v2H1zM8 7h1v2H8zM1 9h8v1H1z"/>
             </svg>
             {{ $t('downloadNow') }}
@@ -45,7 +45,7 @@
             <li>{{ $t('androidTip') }}</li>
           </ul>
           <a class="dl-btn" href="/downloads/wssbgft-mail-android.apk" download>
-            <svg viewBox="0 0 10 10" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
+            <svg class="dl-icon" viewBox="0 0 10 10" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true">
               <path fill="currentColor" d="M4 1h2v3H4zM3 4h4v1H3zM2 5h6v1H2zM1 7h1v2H1zM8 7h1v2H8zM1 9h8v1H1z"/>
             </svg>
             {{ $t('downloadNow') }}
@@ -100,9 +100,15 @@ function goBack() {
       radial-gradient(1px 1px at 88% 62%, rgba(255,255,255,.4) 50%, transparent 51%),
       radial-gradient(1px 1px at 58% 38%, rgba(255,255,255,.3) 50%, transparent 51%),
       radial-gradient(1px 1px at 6% 58%, rgba(255,255,255,.35) 50%, transparent 51%);
+  animation: star-twinkle 5s ease-in-out infinite;
 }
 
-/* 像素网格 */
+@keyframes star-twinkle {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+
+/* 像素网格：缓慢向下滚动，营造像素世界漂移感 */
 .grid {
   position: absolute;
   inset: 0;
@@ -110,6 +116,12 @@ function goBack() {
       linear-gradient(rgba(255,255,255,.03) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255,255,255,.03) 1px, transparent 1px);
   background-size: 28px 28px;
+  animation: grid-scroll 14s linear infinite;
+}
+
+@keyframes grid-scroll {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 28px, 0 0; }
 }
 
 .glow {
@@ -121,6 +133,7 @@ function goBack() {
   border-radius: 50%;
   filter: blur(90px);
   opacity: .5;
+  animation: glow-breathe 9s ease-in-out infinite;
 }
 
 .glow-1 {
@@ -133,6 +146,18 @@ function goBack() {
   right: -10%;
   bottom: -14%;
   background: var(--glow-2);
+  animation-delay: -4.5s;
+}
+
+@keyframes glow-breathe {
+  0%, 100% {
+    opacity: .5;
+    transform: scale(1) translate(0, 0);
+  }
+  50% {
+    opacity: .75;
+    transform: scale(1.08) translate(3vw, 2vh);
+  }
 }
 
 .panel {
@@ -144,6 +169,18 @@ function goBack() {
   border-radius: 12px;
   background: var(--panel-bg, rgba(8,10,14,.82));
   backdrop-filter: blur(12px);
+  animation: panel-in .6s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .page-title {
@@ -151,12 +188,25 @@ function goBack() {
   font-size: 24px;
   font-weight: bold;
   color: var(--el-color-primary);
+  animation: fade-slide .5s .15s cubic-bezier(.22, 1, .36, 1) both;
 }
 
 .page-desc {
   margin: 0 0 20px;
   font-size: 14px;
   color: var(--el-text-color-regular);
+  animation: fade-slide .5s .25s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .cards {
@@ -175,10 +225,27 @@ function goBack() {
   border: 1px solid var(--el-border-color);
   border-radius: 10px;
   background: rgba(255,255,255,.03);
-  transition: border-color .2s;
+  animation: card-in .55s cubic-bezier(.22, 1, .36, 1) both;
+  transition: border-color .25s, transform .25s, box-shadow .25s;
+
+  &:nth-child(1) { animation-delay: .35s; }
+  &:nth-child(2) { animation-delay: .48s; }
 
   &:hover {
     border-color: var(--el-color-primary);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 28px rgba(0,0,0,.35);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -228,12 +295,32 @@ function goBack() {
   font-weight: bold;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color .2s;
+  transition: background-color .2s, transform .2s, box-shadow .2s;
 
   &:hover {
     background: var(--el-color-primary-dark-2);
     color: #fff;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,.3);
+
+    .dl-icon {
+      animation: icon-bounce .6s ease-in-out infinite;
+    }
   }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: none;
+  }
+}
+
+.dl-btn .dl-icon {
+  display: inline-flex;
+}
+
+@keyframes icon-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(3px); }
 }
 
 .file-meta {
@@ -254,11 +341,36 @@ function goBack() {
   color: var(--el-text-color-regular);
   font-size: 14px;
   cursor: pointer;
+  animation: fade-slide .5s .62s cubic-bezier(.22, 1, .36, 1) both;
   transition: border-color .2s, color .2s;
 
   &:hover {
     border-color: var(--el-color-primary);
     color: var(--el-color-primary);
+  }
+}
+
+/* 低性能/减少动态效果：停掉所有动画 */
+@media (prefers-reduced-motion: reduce) {
+  .stars,
+  .grid,
+  .glow,
+  .panel,
+  .page-title,
+  .page-desc,
+  .client-card,
+  .back-btn,
+  .dl-btn:hover .dl-icon {
+    animation: none;
+  }
+
+  .panel,
+  .page-title,
+  .page-desc,
+  .client-card,
+  .back-btn {
+    opacity: 1;
+    transform: none;
   }
 }
 </style>
