@@ -619,22 +619,22 @@ body.page-switching .page-view {
     }
 
     /* 页面切换属于导航反馈，即便系统开启「减少动态效果」也必须保留
-       可见的过渡（用户明确要求页面切换动画）；只缩短时长、减小位移。 */
+       明显可见的过渡（用户明确要求页面切换动画）；仅略微缩短时长。 */
     .page-enter-active, .page-leave-active {
-        transition: opacity 240ms ease !important, transform 240ms ease !important;
+        transition: opacity 340ms ease !important, transform 340ms cubic-bezier(.22, 1, .36, 1) !important;
     }
     .page-enter-from {
-        transform: translateY(8px) !important;
+        transform: translateY(16px) !important;
     }
     .page-leave-to {
-        transform: translateY(-4px) !important;
+        transform: translateY(-8px) !important;
     }
     body.page-switching .page-view {
-        animation: page-view-in-soft 240ms ease both !important;
+        animation: page-view-in-soft 360ms cubic-bezier(.22, 1, .36, 1) both !important;
     }
 }
 @keyframes page-view-in-soft {
-    from { opacity: 0; transform: translateX(12px); }
+    from { opacity: 0; transform: translateX(30px) scale(.99); }
     to   { opacity: 1; transform: none; }
 }
 
