@@ -1,0 +1,83 @@
+/**
+ * 页面进入动画编排。
+ * 每次进入页面（含首次加载、路由切换）把页面内元素分成两类并逐条播放：
+ *   - 文字元素：一条条从下方滑出
+ *   - 界面元素（非文字）：从右侧飞出
+ * 用 class + CSS 变量 --pe-delay 控制，不改动 DOM 结构，不影响 keep-alive 缓存。
+ */
+const TEXT_TAGS = new Set([
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'a', 'li', 'label',
+  'strong', 'em', 'small', 'td', 'th', 'button', 'blockquote', 'code', 'pre'
+])
+const SKIP_TAGS = new Set([
+  'svg', 'path', 'script', 'style', 'br', 'hr', 'img', 'canvas',
+  'input', 'textarea', 'select', 'option', 'video', 'audio'
+])
+const MAX_TEXT = 26
+const MAX_UI = 14
+const TEXT_STEP = 60
+const UI_STEP = 90
+const TEXT_START = 120
+
+let clearTimer
+
+function visible(el) {
+  const st = getComputedStyle(el)
+  if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false
+  // fixed / sticky 元素做 transform 会改变定位基准，跳过以免破坏布局
+  if (st.position === 'fixed' || st.position === 'sticky') return false
+  const r = el.getBoundingClientRect()
+  return r.width >= 2 && r.height >= 2
+}
+
+function clear() {
+  document.querySelectorAll('.pe-text,.pe-ui').forEach(el => {
+    el.classList.remove('pe-text', 'pe-ui')
+    el.style.removeProperty('--pe-delay')
+  })
+  document.body.classList.remove('pe-active')
+}
+
+export function playPageEnter() {
+  clear()
+  clearTimeout(clearTimer)
+
+  const root = document.querySelector('.page-view')
+    || document.querySelector('#app > *')
+    || document.getElementById('app')
+  if (!root) return
+
+  document.body.classList.add('pe-active')
+
+  const texts = []
+  const uis = []
+  for (const el of root.querySelectorAll('*')) {
+    if (!(el instanceof HTMLElement)) continue
+    const tag = el.tagName.toLowerCase()
+    if (SKIP_TAGS.has(tag) || !visible(el)) continue
+
+    const directText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 0)
+    const leafText = el.children.length === 0 && el.textContent.trim().length > 0
+    const isText = TEXT_TAGS.has(tag) || directText || leafText
+
+    if (isText) {
+      if (texts.length < MAX_TEXT) texts.push(el)
+    } else {
+      // 只取靠近根的两层界面块，避免深层嵌套 transform 叠加导致元素飞得过远
+      const p = el.parentElement
+      if ((p === root || p?.parentElement === root) && uis.length < MAX_UI) uis.push(el)
+    }
+    if (texts.length >= MAX_TEXT && uis.length >= MAX_UI) break
+  }
+
+  uis.forEach((el, i) => {
+    el.classList.add('pe-ui')
+    el.style.setProperty('--pe-delay', `${i * UI_STEP}ms`)
+  })
+  texts.forEach((el, i) => {
+    el.classList.add('pe-text')
+    el.style.setProperty('--pe-delay', `${TEXT_START + i * TEXT_STEP}ms`)
+  })
+
+  clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 900)
+}

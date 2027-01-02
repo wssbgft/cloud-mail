@@ -575,7 +575,28 @@ html[data-theme-to="light"]::view-transition-old(root) {
     to   { clip-path: circle(0px at var(--vt-x) var(--vt-y)); }
 }
 
-/* ===== 全站页面切换过渡动画 ===== */
+/* ===== 全站页面进入动画 =====
+   编排由 utils/pageEnter.js 在路由切换完成（含首次进入）后触发：
+   给页面内元素分类并逐条设置 --pe-delay，
+   文字一条条从下方滑出，界面（非文字）元素从右侧飞出。
+   !important 用于对抗 reduced-motion 全局块里的 animation:none !important。 */
+@keyframes pe-text-in {
+    from { opacity: 0; transform: translateY(60px); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes pe-ui-in {
+    from { opacity: 0; transform: translateX(220px); }
+    to   { opacity: 1; transform: none; }
+}
+.pe-text {
+    animation: pe-text-in 560ms cubic-bezier(.16, 1, .3, 1) both !important;
+    animation-delay: var(--pe-delay, 0ms) !important;
+}
+.pe-ui {
+    animation: pe-ui-in 620ms cubic-bezier(.16, 1, .3, 1) both !important;
+    animation-delay: var(--pe-delay, 0ms) !important;
+}
+
 /* 1) 顶层整页切换（App.vue 的 <transition name="page" mode="out-in">） */
 .page-enter-active {
     transition: opacity 480ms ease, transform 480ms cubic-bezier(.16, 1, .3, 1);
@@ -592,29 +613,7 @@ html[data-theme-to="light"]::view-transition-old(root) {
     transform: translateX(-80px) scale(.97);
 }
 
-/* 2) 主界面内部菜单切换（侧栏 /inbox、/settings 等），由 main/index.vue 在
-   路由变化时给 body 加 .page-switching 触发。用 class 重挂载动画而不是
-   <transition> 包组件，避免卸载 keep-alive 导致邮件列表缓存失效。
-   !important 用于对抗 reduced-motion 全局块里的 animation:none !important。 */
-body.page-switching .page-view {
-    animation: page-view-in 600ms cubic-bezier(.16, 1, .3, 1) both !important;
-}
-@keyframes page-view-in {
-    from {
-        opacity: 0;
-        transform: translateX(200px) scale(.93);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-/* 滑入时禁止横向溢出产生滚动条 */
-body.page-switching .main-container {
-    overflow-x: hidden !important;
-}
-
-/* 3) 切换瞬间的主题色扫光：盖住旧页面瞬时消失的跳变，强化「换页」的视觉信号 */
+/* 2) 切换瞬间的主题色扫光；进入编排期间禁止横向溢出产生滚动条 */
 body.page-switching::after {
     content: '';
     position: fixed;
@@ -634,43 +633,9 @@ body.page-switching::after {
     30%  { opacity: .22; }
     100% { opacity: 0;    transform: translateX(100%); }
 }
-
-/* 4) 内容块从下方依次飞入。界面本身「从右飞入」是主导方向：
-   第一层大容器只做轻微上浮（否则整块内容从下飞入会盖过横向飞入的方向感），
-   真正的文字 / 列表行做大幅从下飞入，且等界面横向飞入过半后才开始。 */
-@keyframes block-fly-in {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: none; }
-}
-@keyframes text-fly-in {
-    from { opacity: 0; transform: translateY(64px); }
-    to   { opacity: 1; transform: none; }
-}
-body.page-switching .page-view > * {
-    animation: block-fly-in 480ms cubic-bezier(.16, 1, .3, 1) both !important;
-}
-body.page-switching .page-view > * > *,
-.page-enter-active :is(h1, h2, h3, h4, p, .el-button, .el-form-item__label, .el-checkbox__label) {
-    animation: text-fly-in 560ms cubic-bezier(.16, 1, .3, 1) both !important;
-}
-
-/* 第一层内容块逐个飞入（延后起步，突出界面的横向飞入） */
-body.page-switching .page-view > :nth-child(1) { animation-delay: 220ms !important; }
-body.page-switching .page-view > :nth-child(2) { animation-delay: 290ms !important; }
-body.page-switching .page-view > :nth-child(3) { animation-delay: 360ms !important; }
-body.page-switching .page-view > :nth-child(4) { animation-delay: 430ms !important; }
-body.page-switching .page-view > :nth-child(5) { animation-delay: 500ms !important; }
-body.page-switching .page-view > :nth-child(6) { animation-delay: 570ms !important; }
-body.page-switching .page-view > :nth-child(7) { animation-delay: 640ms !important; }
-body.page-switching .page-view > :nth-child(8) { animation-delay: 710ms !important; }
-
-/* 第二层（列表行、卡片内容等）四拍一组波浪式飞入 */
-body.page-switching .page-view > * > :nth-child(4n+1) { animation-delay: 260ms !important; }
-body.page-switching .page-view > * > :nth-child(4n+2) { animation-delay: 340ms !important; }
-body.page-switching .page-view > * > :nth-child(4n+3) { animation-delay: 420ms !important; }
-body.page-switching .page-view > * > :nth-child(4n)   { animation-delay: 500ms !important; }
-.page-enter-active :is(h1, h2, h3, h4, p, .el-button, .el-form-item__label, .el-checkbox__label) {
-    animation-delay: 180ms !important;
+body.page-switching .main-container,
+body.pe-active .main-container {
+    overflow-x: hidden !important;
 }
 
 /* 尊重系统「减少动态效果」设置 */
@@ -692,16 +657,12 @@ body.page-switching .page-view > * > :nth-child(4n)   { animation-delay: 500ms !
     .page-leave-to {
         transform: translateX(-60px) scale(.97) !important;
     }
-    body.page-switching .page-view {
-        animation: page-view-in-soft 560ms cubic-bezier(.16, 1, .3, 1) both !important;
+    .pe-text, .pe-ui {
+        animation-duration: 460ms !important;
     }
     body.page-switching::after {
         animation: page-sweep 700ms ease-out both !important;
     }
-}
-@keyframes page-view-in-soft {
-    from { opacity: 0; transform: translateX(170px) scale(.94); }
-    to   { opacity: 1; transform: none; }
 }
 
 /* 说明：上游 3.7.0 追加的 :root / .dark 主题变量块已移除。

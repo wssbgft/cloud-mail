@@ -6,6 +6,7 @@ import {cvtR2Url} from "@/utils/convert.js";
 
 import {useEmailStore} from '@/store/email.js'
 import {removeLoading} from '@/utils/loading.js'
+import {playPageEnter} from '@/utils/pageEnter.js'
 
 const routes = [
     {
@@ -229,6 +230,11 @@ router.afterEach((to) => {
     if (window.innerWidth < 1025) {
         uiStore.asideShow = false
     }
+
+    // 页面进入动画编排：首次加载与后续切换都播放
+    // （文字一条条从下滑出、界面元素从右侧飞出）
+    const isFirst = first
+    setTimeout(() => playPageEnter(), isFirst ? 260 : 140)
 
     first = false
 })
