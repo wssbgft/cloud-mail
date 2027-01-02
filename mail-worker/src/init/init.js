@@ -23,6 +23,28 @@ const dbInit = {
 		await this.v2_14DB(c);
 		await this.v2_15DB(c);
 		await this.v2_16DB(c);
+		await this.v2_17DB(c);
+	},
+
+	// 备忘录：板块卡片式笔记，登录用户自用，无需权限点。
+	async v2_17DB(c) {
+		try {
+			await c.env.db.prepare(`
+				CREATE TABLE IF NOT EXISTS note (
+					note_id INTEGER PRIMARY KEY AUTOINCREMENT,
+					user_id INTEGER NOT NULL,
+					title TEXT NOT NULL,
+					content TEXT NOT NULL DEFAULT '',
+					color TEXT NOT NULL DEFAULT 'green',
+					pinned INTEGER NOT NULL DEFAULT 0,
+					create_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+					update_time DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL
+				)
+			`).run();
+			await c.env.db.prepare(`CREATE INDEX IF NOT EXISTS idx_note_user_pin ON note (user_id, pinned, note_id)`).run();
+		} catch (e) {
+			console.warn(`创建备忘录表失败：${e.message}`);
+		}
 	},
 
 	// 3.7 记录邮件移入回收站的时间，并初始化文件夹、回收站清理和文件夹权限。

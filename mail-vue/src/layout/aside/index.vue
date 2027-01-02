@@ -35,6 +35,11 @@
           <ContactsIcon :size="20" />
           <span class="menu-name" style="margin-left: 21px">{{$t('contacts')}}</span>
         </el-menu-item>
+        <el-menu-item @click="router.push({name: 'note'})" index="note"
+                      :class="route.meta.name === 'note' ? 'choose-item' : ''">
+          <Icon icon="hugeicons:note-01" width="20" height="20" />
+          <span class="menu-name" style="margin-left: 21px">{{$t('notes')}}</span>
+        </el-menu-item>
         <el-menu-item @click="router.push({name: 'drive'})" index="drive" v-perm="'drive:query'"
                       :class="route.meta.name === 'drive' ? 'choose-item' : ''">
           <Icon icon="mdi:cloud-outline" width="20" height="20" />

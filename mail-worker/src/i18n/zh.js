@@ -128,6 +128,9 @@ const zh = {
 	contactExists: '该邮箱已在通讯录中',
 	contactLimit: '通讯录最多保存 {{count}} 个邮箱',
 	contactNotFound: '联系人不存在',
+	noteTitleEmpty: '请输入备忘录标题',
+	noteLimit: '备忘录最多保存 {{count}} 条',
+	noteNotFound: '备忘录不存在',
 	publicTokenFail: 'token验证失败'
 }
 

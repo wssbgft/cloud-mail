@@ -128,6 +128,9 @@ const en = {
 	contactExists: 'This email is already in your contacts',
 	contactLimit: 'Contacts can hold up to {{count}} emails',
 	contactNotFound: 'Contact not found',
+	noteTitleEmpty: 'Please enter a note title',
+	noteLimit: 'Notes can hold up to {{count}} entries',
+	noteNotFound: 'Note not found',
 	publicTokenFail: 'Token validation failed'
 };;
 

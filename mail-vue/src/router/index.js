@@ -89,6 +89,16 @@ const routes = [
                     menu: true
                 }
             },
+            {
+                path: '/notes',
+                name: 'note',
+                component: () => import('@/views/note/index.vue'),
+                meta: {
+                    title: 'notes',
+                    name: 'note',
+                    menu: true
+                }
+            },
         ]
 
     },
