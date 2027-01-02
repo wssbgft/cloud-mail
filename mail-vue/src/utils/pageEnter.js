@@ -47,9 +47,9 @@ const MAX_BTN = 60
 const BTN_START = 90
 const BTN_STEP = 50
 const MAX_BTN_DELAY_STEPS = 10
-// 按钮文字晚于按钮本身开始，等形状基本扩开后再飞入
-const BTN_TEXT_DELAY = 360
-const BTN_TEXT_STEP = 50
+// 按钮文字晚于按钮本身开始：等按钮基本扩成形状后再从下方飞入，逐条错峰
+const BTN_TEXT_DELAY = 600
+const BTN_TEXT_STEP = 60
 
 function isBtnLike(el) {
   return el.nodeType === 1 && typeof el.matches === 'function' && el.matches(BTN_SELECTOR)

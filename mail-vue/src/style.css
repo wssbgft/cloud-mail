@@ -609,26 +609,27 @@ html[data-theme-to="light"]::view-transition-old(root) {
     pointer-events: none !important;
 }
 
-/* 类按钮（含按钮）：先从一个点扩大成按钮形状（带明显回弹），随后按钮内文字从下方飞入 */
+/* 类按钮（含按钮）：先从一个点缓慢扩大成按钮形状（扩到最大约 590ms，与界面划入
+   的 620ms 相当，带轻微回弹），随后按钮内文字像整页文字一样一条条从下方飞入 */
 @keyframes pe-btn-expand {
     0%   { opacity: 0; transform: scale(.02); }
-    18%  { opacity: 1; }
-    58%  { transform: scale(1.16); }
-    78%  { transform: scale(.95); }
+    8%   { opacity: 1; }
+    84%  { transform: scale(1.12); }
+    93%  { transform: scale(.97); }
     100% { opacity: 1; transform: scale(1); }
 }
 @keyframes pe-btn-text-in {
-    from { opacity: 0; transform: translateY(28px); }
+    from { opacity: 0; transform: translateY(140px); }
     to   { opacity: 1; transform: none; }
 }
 .pe-btn {
     transform-origin: center center;
-    animation: pe-btn-expand 640ms cubic-bezier(.22, .9, .3, 1) both !important;
+    animation: pe-btn-expand 760ms cubic-bezier(.3, .25, .35, 1) both !important;
     animation-delay: var(--pe-delay, 0ms) !important;
 }
 .pe-btn-text {
     display: inline-block;
-    animation: pe-btn-text-in 540ms cubic-bezier(.16, 1, .3, 1) both !important;
+    animation: pe-btn-text-in 640ms cubic-bezier(.16, 1, .3, 1) both !important;
     animation-delay: var(--pe-delay, 0ms) !important;
 }
 
@@ -696,10 +697,10 @@ body.pe-active .main-container {
         animation-duration: 560ms !important;
     }
     .pe-btn {
-        animation-duration: 480ms !important;
+        animation-duration: 620ms !important;
     }
     .pe-btn-text {
-        animation-duration: 440ms !important;
+        animation-duration: 560ms !important;
     }
     body.page-switching::after {
         animation: page-sweep 700ms ease-out both !important;
