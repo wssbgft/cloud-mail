@@ -231,11 +231,10 @@ router.afterEach((to) => {
         uiStore.asideShow = false
     }
 
-    // 页面进入动画编排：首次加载与后续切换都播放
-    // （文字一条条从下滑出、界面元素从右侧飞出）
+    // 页面进入动画编排：后续切换在导航确认后播放；
+    // 首次加载由 main.js 的 playPageEnterWhenReady() 在挂载后尽早触发。
     const isFirst = first
-    // 首次加载在导航确认（loading 遮罩移除）后立刻播放，避免「刚进去没动画」
-    setTimeout(() => playPageEnter(), isFirst ? 30 : 140)
+    if (!isFirst) setTimeout(() => playPageEnter(), 140)
 
     first = false
 })

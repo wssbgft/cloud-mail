@@ -83,3 +83,17 @@ export function playPageEnter() {
 
   clearTimer = setTimeout(clear, TEXT_START + Math.max(texts.length, 1) * TEXT_STEP + 900)
 }
+
+/** 首次加载：不等路由导航确认，页面根一出现就播放编排，避免「刚进去没动画」 */
+export function playPageEnterWhenReady() {
+  let tries = 0
+  const tick = () => {
+    const root = document.querySelector('.page-view') || document.querySelector('#app > *')
+    if (root && root.children.length > 0) {
+      playPageEnter()
+      return
+    }
+    if (++tries < 60) setTimeout(tick, 50)
+  }
+  tick()
+}

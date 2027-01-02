@@ -11,6 +11,7 @@ import 'nprogress/nprogress.css';
 import './style.css';
 import perm from "@/perm/perm.js";
 import { removeLoading } from '@/utils/loading.js';
+import { playPageEnterWhenReady } from '@/utils/pageEnter.js';
 const pinia = createPinia().use(piniaPersistedState)
 import i18n from "@/i18n/index.js";
 const app = createApp(App).use(pinia)
@@ -29,6 +30,8 @@ async function bootstrap() {
     }
     app.mount('#app');
     window.__APP_BOOTED__ = true;
+    // 首次进入页面即播放「文字逐条从下滑出、界面从右飞出」编排
+    playPageEnterWhenReady();
 }
 
 bootstrap();
