@@ -120,7 +120,7 @@ export function playPageEnter() {
       if (ancestorCount(el, textSet, root) > 0 || ancestorCount(el, uiSet, root) > 0) continue
       texts.push(el)
       textSet.add(el)
-    } else if (ownText.length <= 2 && uis.length < MAX_UI) {
+    } else if (ownText.length === 0 && uis.length < MAX_UI) {
       // 左边栏及其后代不参与界面飞入（左边栏保持静止）
       if (el.closest('aside, .aside, .el-aside')) continue
       // 不含已选文字块；界面块最多嵌套 3 层，避免位移叠加过远
