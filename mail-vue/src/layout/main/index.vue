@@ -53,7 +53,7 @@ watch(() => route.fullPath, () => {
   void document.body.offsetWidth
   document.body.classList.add('page-switching')
   clearTimeout(pageSwitchTimer)
-  pageSwitchTimer = setTimeout(() => document.body.classList.remove('page-switching'), 400)
+  pageSwitchTimer = setTimeout(() => document.body.classList.remove('page-switching'), 650)
 })
 
 watch(() => uiStore.changeNotice, () => {

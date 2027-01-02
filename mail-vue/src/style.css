@@ -578,30 +578,31 @@ html[data-theme-to="light"]::view-transition-old(root) {
 /* ===== 全站页面切换过渡动画 ===== */
 /* 1) 顶层整页切换（App.vue 的 <transition name="page" mode="out-in">） */
 .page-enter-active {
-    transition: opacity 280ms ease, transform 280ms cubic-bezier(.22, 1, .36, 1);
+    transition: opacity 380ms ease, transform 380ms cubic-bezier(.22, 1, .36, 1);
 }
 .page-leave-active {
-    transition: opacity 180ms ease, transform 180ms ease;
+    transition: opacity 200ms ease, transform 200ms ease;
 }
 .page-enter-from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(18px) scale(.99);
 }
 .page-leave-to {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(-10px) scale(.99);
 }
 
 /* 2) 主界面内部菜单切换（侧栏 /inbox、/settings 等），由 main/index.vue 在
    路由变化时给 body 加 .page-switching 触发。用 class 重挂载动画而不是
-   <transition> 包组件，避免卸载 keep-alive 导致邮件列表缓存失效。 */
+   <transition> 包组件，避免卸载 keep-alive 导致邮件列表缓存失效。
+   !important 用于对抗 reduced-motion 全局块里的 animation:none !important。 */
 body.page-switching .page-view {
-    animation: page-view-in 320ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: page-view-in 420ms cubic-bezier(.22, 1, .36, 1) both !important;
 }
 @keyframes page-view-in {
     from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateX(26px) scale(.985);
     }
     to {
         opacity: 1;
@@ -617,21 +618,24 @@ body.page-switching .page-view {
         scroll-behavior: auto !important;
     }
 
-    /* 页面切换属于导航反馈，即便系统开启「减少动态效果」也保留轻微淡入，
-       否则整站会完全看不到过渡动画 */
+    /* 页面切换属于导航反馈，即便系统开启「减少动态效果」也必须保留
+       可见的过渡（用户明确要求页面切换动画）；只缩短时长、减小位移。 */
     .page-enter-active, .page-leave-active {
-        transition: opacity 160ms ease !important;
+        transition: opacity 240ms ease !important, transform 240ms ease !important;
     }
-    .page-enter-from, .page-leave-to {
-        transform: none !important;
+    .page-enter-from {
+        transform: translateY(8px) !important;
+    }
+    .page-leave-to {
+        transform: translateY(-4px) !important;
     }
     body.page-switching .page-view {
-        animation: page-view-fade 160ms ease both !important;
+        animation: page-view-in-soft 240ms ease both !important;
     }
 }
-@keyframes page-view-fade {
-    from { opacity: 0; }
-    to   { opacity: 1; }
+@keyframes page-view-in-soft {
+    from { opacity: 0; transform: translateX(12px); }
+    to   { opacity: 1; transform: none; }
 }
 
 /* 说明：上游 3.7.0 追加的 :root / .dark 主题变量块已移除。
