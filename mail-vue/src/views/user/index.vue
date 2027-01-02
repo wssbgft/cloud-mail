@@ -1234,10 +1234,11 @@ function adjustWidth() {
   overflow: hidden;
   max-width: 220px;
   padding: 0 12px;
+  /* 全局「减少动态效果」会关闭所有 transition，这里必须声明为 !important 才保留出现动画 */
   transition: max-width .42s cubic-bezier(.22, 1, .36, 1),
               padding .42s cubic-bezier(.22, 1, .36, 1),
               opacity .32s ease,
-              transform .42s cubic-bezier(.22, 1.35, .36, 1);
+              transform .42s cubic-bezier(.22, 1.35, .36, 1) !important;
 }
 
 .batch-send-enter-from,
