@@ -578,18 +578,18 @@ html[data-theme-to="light"]::view-transition-old(root) {
 /* ===== 全站页面切换过渡动画 ===== */
 /* 1) 顶层整页切换（App.vue 的 <transition name="page" mode="out-in">） */
 .page-enter-active {
-    transition: opacity 420ms ease, transform 420ms cubic-bezier(.22, 1, .36, 1);
+    transition: opacity 480ms ease, transform 480ms cubic-bezier(.16, 1, .3, 1);
 }
 .page-leave-active {
-    transition: opacity 240ms ease, transform 240ms ease;
+    transition: opacity 260ms ease, transform 260ms ease;
 }
 .page-enter-from {
     opacity: 0;
-    transform: translateX(130px) scale(.97);
+    transform: translateX(220px) scale(.94);
 }
 .page-leave-to {
     opacity: 0;
-    transform: translateX(-60px) scale(.98);
+    transform: translateX(-80px) scale(.97);
 }
 
 /* 2) 主界面内部菜单切换（侧栏 /inbox、/settings 等），由 main/index.vue 在
@@ -597,12 +597,12 @@ html[data-theme-to="light"]::view-transition-old(root) {
    <transition> 包组件，避免卸载 keep-alive 导致邮件列表缓存失效。
    !important 用于对抗 reduced-motion 全局块里的 animation:none !important。 */
 body.page-switching .page-view {
-    animation: page-view-in 480ms cubic-bezier(.22, 1, .36, 1) both !important;
+    animation: page-view-in 600ms cubic-bezier(.16, 1, .3, 1) both !important;
 }
 @keyframes page-view-in {
     from {
         opacity: 0;
-        transform: translateX(90px) scale(.96);
+        transform: translateX(200px) scale(.93);
     }
     to {
         opacity: 1;
@@ -627,7 +627,7 @@ body.page-switching::after {
         var(--el-color-primary-light-3, var(--el-color-primary)) 55%,
         transparent 100%);
     opacity: 0;
-    animation: page-sweep 620ms cubic-bezier(.22, 1, .36, 1) both !important;
+    animation: page-sweep 760ms cubic-bezier(.22, 1, .36, 1) both !important;
 }
 @keyframes page-sweep {
     0%   { opacity: 0;    transform: translateX(-100%); }
@@ -635,35 +635,42 @@ body.page-switching::after {
     100% { opacity: 0;    transform: translateX(100%); }
 }
 
-/* 4) 文字 / 内容块从下方依次飞入，波浪式错峰
-   （界面本身从右飞入，内部文字从下飞入，形成两层方向不同的入场） */
-@keyframes text-fly-in {
-    from { opacity: 0; transform: translateY(46px); }
+/* 4) 内容块从下方依次飞入。界面本身「从右飞入」是主导方向：
+   第一层大容器只做轻微上浮（否则整块内容从下飞入会盖过横向飞入的方向感），
+   真正的文字 / 列表行做大幅从下飞入，且等界面横向飞入过半后才开始。 */
+@keyframes block-fly-in {
+    from { opacity: 0; transform: translateY(20px); }
     to   { opacity: 1; transform: none; }
 }
-body.page-switching .page-view > *,
+@keyframes text-fly-in {
+    from { opacity: 0; transform: translateY(64px); }
+    to   { opacity: 1; transform: none; }
+}
+body.page-switching .page-view > * {
+    animation: block-fly-in 480ms cubic-bezier(.16, 1, .3, 1) both !important;
+}
 body.page-switching .page-view > * > *,
 .page-enter-active :is(h1, h2, h3, h4, p, .el-button, .el-form-item__label, .el-checkbox__label) {
-    animation: text-fly-in 520ms cubic-bezier(.16, 1, .3, 1) both !important;
+    animation: text-fly-in 560ms cubic-bezier(.16, 1, .3, 1) both !important;
 }
 
-/* 第一层内容块逐个飞入 */
-body.page-switching .page-view > :nth-child(1) { animation-delay: 70ms !important; }
-body.page-switching .page-view > :nth-child(2) { animation-delay: 130ms !important; }
-body.page-switching .page-view > :nth-child(3) { animation-delay: 190ms !important; }
-body.page-switching .page-view > :nth-child(4) { animation-delay: 250ms !important; }
-body.page-switching .page-view > :nth-child(5) { animation-delay: 310ms !important; }
-body.page-switching .page-view > :nth-child(6) { animation-delay: 370ms !important; }
-body.page-switching .page-view > :nth-child(7) { animation-delay: 430ms !important; }
-body.page-switching .page-view > :nth-child(8) { animation-delay: 490ms !important; }
+/* 第一层内容块逐个飞入（延后起步，突出界面的横向飞入） */
+body.page-switching .page-view > :nth-child(1) { animation-delay: 220ms !important; }
+body.page-switching .page-view > :nth-child(2) { animation-delay: 290ms !important; }
+body.page-switching .page-view > :nth-child(3) { animation-delay: 360ms !important; }
+body.page-switching .page-view > :nth-child(4) { animation-delay: 430ms !important; }
+body.page-switching .page-view > :nth-child(5) { animation-delay: 500ms !important; }
+body.page-switching .page-view > :nth-child(6) { animation-delay: 570ms !important; }
+body.page-switching .page-view > :nth-child(7) { animation-delay: 640ms !important; }
+body.page-switching .page-view > :nth-child(8) { animation-delay: 710ms !important; }
 
 /* 第二层（列表行、卡片内容等）四拍一组波浪式飞入 */
-body.page-switching .page-view > * > :nth-child(4n+1) { animation-delay: 180ms !important; }
-body.page-switching .page-view > * > :nth-child(4n+2) { animation-delay: 250ms !important; }
-body.page-switching .page-view > * > :nth-child(4n+3) { animation-delay: 320ms !important; }
-body.page-switching .page-view > * > :nth-child(4n)   { animation-delay: 390ms !important; }
+body.page-switching .page-view > * > :nth-child(4n+1) { animation-delay: 260ms !important; }
+body.page-switching .page-view > * > :nth-child(4n+2) { animation-delay: 340ms !important; }
+body.page-switching .page-view > * > :nth-child(4n+3) { animation-delay: 420ms !important; }
+body.page-switching .page-view > * > :nth-child(4n)   { animation-delay: 500ms !important; }
 .page-enter-active :is(h1, h2, h3, h4, p, .el-button, .el-form-item__label, .el-checkbox__label) {
-    animation-delay: 120ms !important;
+    animation-delay: 180ms !important;
 }
 
 /* 尊重系统「减少动态效果」设置 */
@@ -677,23 +684,23 @@ body.page-switching .page-view > * > :nth-child(4n)   { animation-delay: 390ms !
     /* 页面切换属于导航反馈，即便系统开启「减少动态效果」也必须保留
        明显可见的过渡（用户明确要求页面切换动画）；仅略微缩短时长。 */
     .page-enter-active, .page-leave-active {
-        transition: opacity 380ms ease !important, transform 380ms cubic-bezier(.22, 1, .36, 1) !important;
+        transition: opacity 460ms ease !important, transform 460ms cubic-bezier(.16, 1, .3, 1) !important;
     }
     .page-enter-from {
-        transform: translateX(100px) scale(.975) !important;
+        transform: translateX(180px) scale(.95) !important;
     }
     .page-leave-to {
-        transform: translateX(-40px) scale(.985) !important;
+        transform: translateX(-60px) scale(.97) !important;
     }
     body.page-switching .page-view {
-        animation: page-view-in-soft 440ms cubic-bezier(.22, 1, .36, 1) both !important;
+        animation: page-view-in-soft 560ms cubic-bezier(.16, 1, .3, 1) both !important;
     }
     body.page-switching::after {
-        animation: page-sweep 520ms ease-out both !important;
+        animation: page-sweep 700ms ease-out both !important;
     }
 }
 @keyframes page-view-in-soft {
-    from { opacity: 0; transform: translateX(80px) scale(.965); }
+    from { opacity: 0; transform: translateX(170px) scale(.94); }
     to   { opacity: 1; transform: none; }
 }
 
